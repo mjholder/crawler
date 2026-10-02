@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/buff_str_30_4t.tres" id="1_effect"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Iron Brace"
+description = "A deeper stance — the surge of strength runs harder and holds a turn longer"
+target_mode = 2
+cooldown = 3
+effects = Array[Resource]([ExtResource("1_effect")])
+rarity = 1
+lineage_id = &"brace"

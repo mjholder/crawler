@@ -55,7 +55,27 @@ enum Rarity {
 	COMMON,    # 0
 	UNCOMMON,  # 1
 	RARE,      # 2
-	EPIC       # 3
+	EPIC,      # 3
+	LEGENDARY  # 4
+}
+
+## Player-facing name for each rarity tier.
+const RARITY_NAMES := {
+	Rarity.COMMON: "Common",
+	Rarity.UNCOMMON: "Uncommon",
+	Rarity.RARE: "Rare",
+	Rarity.EPIC: "Epic",
+	Rarity.LEGENDARY: "Legendary",
+}
+
+## Classic loot-tier colors: white / green / blue / purple / gold. Read by the panels that
+## surface an item's or attack's tier (see TrainerPanel).
+const RARITY_COLORS := {
+	Rarity.COMMON: Color("ffffff"),
+	Rarity.UNCOMMON: Color("4caf50"),
+	Rarity.RARE: Color("2196f3"),
+	Rarity.EPIC: Color("9c27b0"),
+	Rarity.LEGENDARY: Color("ffb300"),
 }
 
 # Which hand(s) a weapon may be equipped into. Drives the equip UI's slot routing:

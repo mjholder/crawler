@@ -26,6 +26,7 @@
 [ext_resource type="PackedScene" uid="uid://dgbjlk3ybk6xm" path="res://scenes/action.tscn" id="28_action"]
 [ext_resource type="Script" uid="uid://127dhuk4vprq" path="res://scripts/combat_log.gd" id="29_clog"]
 [ext_resource type="Script" uid="uid://bmqfc61y4eatd" path="res://scripts/smith_panel.gd" id="30_smithp"]
+[ext_resource type="Script" path="res://scripts/trainer_panel.gd" id="31_trainp"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_sww3w"]
 font = ExtResource("6_p57ef")
@@ -692,6 +693,87 @@ theme_override_font_sizes/font_size = 18
 text = "You have no weapons to smith."
 
 [node name="LeaveButton" type="Button" parent="GUI/SmithPanel/PanelContainer/VBoxContainer" unique_id=830000010]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Leave"
+
+[node name="TrainerPanel" type="Control" parent="GUI" unique_id=831000001]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("31_trainp")
+
+[node name="Background" type="ColorRect" parent="GUI/TrainerPanel" unique_id=831000002]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.14767182, 0.14767179, 0.14767179, 0.6)
+
+[node name="PanelContainer" type="PanelContainer" parent="GUI/TrainerPanel" unique_id=831000003]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -320.0
+offset_top = -230.0
+offset_right = 320.0
+offset_bottom = 230.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="GUI/TrainerPanel/PanelContainer" unique_id=831000004]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000005]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "Trainer"
+
+[node name="DescriptionLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000006]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Train a single attack into its next form. Train every attack on a weapon and the weapon itself ascends, drawing a rider."
+autowrap_mode = 3
+
+[node name="GoldLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000007]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="WeaponList" type="VBoxContainer" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000008]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PromotionLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000009]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="AttackList" type="VBoxContainer" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000010]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000011]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="EmptyLabel" type="Label" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000012]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "You have no weapons to train."
+
+[node name="LeaveButton" type="Button" parent="GUI/TrainerPanel/PanelContainer/VBoxContainer" unique_id=831000013]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Leave"

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PotencyRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/potency_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Plaguebearer"
+description = "The metal has stopped being merely sharp. Every affliction it leaves behind eats far deeper with each passing turn."
+rarity = 3
+potency_bonus = 2

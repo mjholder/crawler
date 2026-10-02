@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StackBonusRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/stack_bonus_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Worldrender"
+description = "Whatever this became, it no longer closes. Wounds it opens go on opening long after the blow has landed."
+rarity = 4
+bonus_stacks = 3

@@ -21,6 +21,9 @@ signal town_temple_requested
 signal town_smith_requested
 signal smith_upgrade_requested(index: int)
 signal smith_leave_requested
+signal town_trainer_requested
+signal trainer_train_requested(weapon_index: int, attack_index: int)
+signal trainer_leave_requested
 signal town_travel_requested
 signal consumable_use_requested(index: int)
 signal continue_requested
@@ -66,6 +69,7 @@ signal continue_requested
 @onready var _shrine_panel: ShrinePanel = $ShrinePanel
 @onready var _town_panel: TownPanel = $TownPanel
 @onready var _smith_panel: SmithPanel = $SmithPanel
+@onready var _trainer_panel: TrainerPanel = $TrainerPanel
 @onready var _world_map: WorldMap = $WorldMap
 @onready var _inventory_panel: InventoryPanel = $InventoryPanel
 @onready var _stats_label: Label = $InventoryPanel/HBoxContainer/StatsContainer/Label
@@ -117,10 +121,17 @@ func _ready() -> void:
 	_town_panel.hide()
 	_town_panel.temple_requested.connect(func() -> void: town_temple_requested.emit())
 	_town_panel.smith_requested.connect(func() -> void: town_smith_requested.emit())
+	_town_panel.trainer_requested.connect(func() -> void: town_trainer_requested.emit())
 	_town_panel.travel_requested.connect(func() -> void: town_travel_requested.emit())
 	_smith_panel.hide()
 	_smith_panel.upgrade_requested.connect(func(index: int) -> void: smith_upgrade_requested.emit(index))
 	_smith_panel.leave_requested.connect(func() -> void: smith_leave_requested.emit())
+	_trainer_panel.hide()
+	_trainer_panel.train_requested.connect(
+		func(weapon_index: int, attack_index: int) -> void:
+			trainer_train_requested.emit(weapon_index, attack_index)
+	)
+	_trainer_panel.leave_requested.connect(func() -> void: trainer_leave_requested.emit())
 	_world_map.hide()
 	_world_map.node_selected.connect(_on_world_map_node_selected)
 	_player_hud.hide()
@@ -258,6 +269,7 @@ func return_to_main_menu() -> void:
 	_shrine_panel.hide()
 	_town_panel.hide()
 	_smith_panel.hide()
+	_trainer_panel.hide()
 	_shop_panel.hide()
 	_inventory_panel.hide()
 	_consumable_belt.set_management_mode(false)
@@ -724,6 +736,25 @@ func refresh_smith_panel(weapons: Array, player_gold: int) -> void:
 
 func hide_smith_panel() -> void:
 	_smith_panel.hide()
+
+
+# --- Trainer Panel ---
+
+func show_trainer_panel(weapons: Array, player_gold: int, costs: Dictionary) -> void:
+	_trainer_panel.setup(weapons, player_gold, costs)
+	_trainer_panel.show()
+
+
+func refresh_trainer_panel(weapons: Array, player_gold: int) -> void:
+	_trainer_panel.refresh(weapons, player_gold)
+
+
+func show_trainer_status(message: String) -> void:
+	_trainer_panel.show_status(message)
+
+
+func hide_trainer_panel() -> void:
+	_trainer_panel.hide()
 
 
 # --- Town Panel (end-of-act hub) ---

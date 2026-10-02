@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/flail_damage.tres" id="2_dmg"]
+[ext_resource type="Resource" path="res://resources/effects/apply_poison_2.tres" id="3_apply_poison"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Whirling Flail"
+description = "The spin goes wider and the poison comes off the head in sheets — twice the venom in every enemy it catches."
+target_mode = 1
+cooldown = 2
+effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_apply_poison")])
+power_coefficient = 1.1
+rarity = 1
+lineage_id = &"flail"

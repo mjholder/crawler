@@ -19,6 +19,47 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Attack training is a third mutation axis: shape
+
+**Decision:** The town Trainer upgrades *individual attacks* along authored tier chains, adding a
+third mutation axis alongside smithing and rarity. `AttackData` gains `rarity`, `lineage_id`, and
+`next_tier` (a linked chain of hand-authored resources, one per rarity step). `ItemInstance` gains
+`attack_ranks: Dictionary` (lineage_id → steps trained) and resolves the fought-with attack via
+`effective_attack()`. An attack may never sit more than **one rarity step above its weapon**; when
+*every* attack in `base.attacks` reaches the next tier, the weapon itself is promoted to that rarity
+and draws one rider from the matching `RiderPool`. Riders accumulate. `Enums.Rarity` gains a fifth
+tier, `LEGENDARY`.
+**Date:** 2026-08-08
+**Daily:** [[daily/2026-08-08]]
+**Context:** The Smith moves one item-wide number (`upgrade_level` → power) and rarity moves another
+(scaling). Neither lets a player invest in *a specific move* — the thing they actually have opinions
+about. We wanted a gold sink that makes a favorite weapon feel personally developed, and a reason to
+care about a weapon beyond its raw numbers.
+**Alternatives considered:** (a) Procedural per-attack scalars (a `training_level` multiplying the
+attack's coefficient) — cheap to build, but it only makes numbers bigger and can't express "the bleed
+version of this attack." (b) Rolling a rider per *attack* rather than per weapon — richer, but it
+needs per-attack rider storage and makes `stack_bonus()`/`potency_bonus()` attack-aware, splitting
+the single read point `weapon_context_for` relies on. (c) A `PatronSaintData`-style parent resource
+holding an ordered tier array — but then a weapon must reference the path object rather than the
+attack, and every existing `attacks` array would need rewriting.
+**Rationale:** THE LAW says smithing moves power and rarity moves scaling. Training moves *neither*:
+it swaps in a richer authored attack, so the numbers stay hand-tuned rather than multiplied. Its
+aggregate reward — weapon promotion — routes through the *existing* rarity→scaling table, so the law
+holds unchanged. The linked-chain shape (`next_tier` on the attack itself) means weapons keep
+referencing only their tier-0 attacks and no existing content needs editing; defaults leave every
+current attack Common and untrainable. Keying ranks by `lineage_id` rather than resource path keeps
+the shared base resource immutable — critical, since one `WeaponData` backs every instance of that
+weapon. The "one step ahead" cap is what converts a pile of individual purchases into a goal: you
+must bring *all* attacks up to promote the weapon.
+**Trade-offs / risks:** Every tier is hand-authored content, so the system is inert until someone
+writes the `.tres` chains — only the battle axe's three attacks have Uncommon tiers so far. An empty
+rider pool at some rarity means a promotion silently grants no rider (null-safe, but invisible);
+Uncommon/Epic/Legendary pools each got one rider to cover this. `pending_promotion_rarity()` counts
+only `base.attacks`, so offhand-only movesets don't gate promotion — deliberate, to keep the
+"N / M attacks trained" readout unambiguous. See [[ideas/weapon-anatomy-power-and-scaling]].
+
+---
+
 ## Rider rarity is pool metadata, not a runtime activation gate
 
 **Decision:** A rider's rarity stops being a runtime gate and becomes generation-time pool metadata.

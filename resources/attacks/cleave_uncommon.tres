@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/damage_str_half.tres" id="2_effect"]
+[ext_resource type="Resource" path="res://resources/effects/apply_weaken.tres" id="3_weaken"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Sundering Cleave"
+description = "A wider, heavier arc that leaves every enemy it catches weakened"
+target_mode = 1
+cooldown = 2
+effects = Array[Resource]([ExtResource("2_effect"), ExtResource("3_weaken")])
+power_coefficient = 1.1
+rarity = 1
+lineage_id = &"cleave"

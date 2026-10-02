@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_bleed.tres" id="2_effect"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Rending Slash"
+description = "The overhead strike now opens the wound it makes — anything the edge actually bites keeps bleeding."
+effects = Array[Resource]([ExtResource("2_effect")])
+power_coefficient = 1.1
+rarity = 1
+lineage_id = &"slash"

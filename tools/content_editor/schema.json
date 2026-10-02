@@ -54,6 +54,26 @@
 					"type": "float"
 				},
 				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				},
+				{
+					"name": "lineage_id",
+					"type": "StringName"
+				},
+				{
+					"name": "next_tier",
+					"resource_type": "Resource",
+					"type": "Resource"
+				},
+				{
 					"name": "display_name",
 					"type": "String"
 				},
@@ -414,6 +434,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -691,6 +712,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -849,6 +871,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1002,6 +1025,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1095,6 +1119,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1210,6 +1235,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1439,6 +1465,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1629,6 +1656,7 @@
 					"enum_values": {
 						"Common": 0,
 						"Epic": 3,
+						"Legendary": 4,
 						"Rare": 2,
 						"Uncommon": 1
 					},
@@ -1772,9 +1800,24 @@
 			"REST": 2,
 			"SHOP": 1
 		},
+		"Enums.RARITY_COLORS": {
+			"0": "(1.0, 1.0, 1.0, 1.0)",
+			"1": "(0.298, 0.6863, 0.3137, 1.0)",
+			"2": "(0.1294, 0.5882, 0.9529, 1.0)",
+			"3": "(0.6118, 0.1529, 0.6902, 1.0)",
+			"4": "(1.0, 0.702, 0.0, 1.0)"
+		},
+		"Enums.RARITY_NAMES": {
+			"0": "Common",
+			"1": "Uncommon",
+			"2": "Rare",
+			"3": "Epic",
+			"4": "Legendary"
+		},
 		"Enums.Rarity": {
 			"COMMON": 0,
 			"EPIC": 3,
+			"LEGENDARY": 4,
 			"RARE": 2,
 			"UNCOMMON": 1
 		},

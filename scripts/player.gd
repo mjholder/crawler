@@ -1026,6 +1026,12 @@ func _on_ring_changed(_index: int, new_data: EquipmentData, old_data: EquipmentD
 ## source-resource lists from the currently equipped items + castable repertoire, then
 ## announces the change so the action bar rebuilds. Called on any equip/unequip or
 ## spell-prep change — never per turn.
+## Public re-entry for callers that changed what an equipped item grants without touching the
+## equip itself — the town Trainer, which swaps an attack for a higher authored tier.
+func refresh_hand_actions() -> void:
+	_rebuild_hand_actions()
+
+
 func _rebuild_hand_actions() -> void:
 	_hand_actions[Hand.MAINHAND].clear()
 	_hand_actions[Hand.OFFHAND].clear()
@@ -1047,13 +1053,17 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 	if slot == Enums.Slot.OFFHAND and _inventory.is_slot_locked(Enums.Slot.OFFHAND):
 		var wdata := _inventory.get_equipped(Enums.Slot.WEAPON) as WeaponData
 		if wdata != null:
+			# The two-hander in the mainhand owns these attacks, so its instance carries their
+			# training ranks.
+			var main_inst := _inventory.get_equipped_instance(Enums.Slot.WEAPON)
 			for atk_res in wdata.locked_offhand_attacks:
-				_register_hand_attack(hand, atk_res as AttackData)
+				_register_hand_attack(hand, _resolve_attack(main_inst, atk_res as AttackData))
 		return
 	var data := _inventory.get_equipped(slot)
 	if data == null:
 		_register_hand_attack(hand, _UNARMED)
 		return
+	var inst := _inventory.get_equipped_instance(slot)
 	# A weapon placed in the offhand uses its as_offhand_attacks moveset if it defines one,
 	# otherwise its normal attacks.
 	var attack_source: Array = data.attacks
@@ -1063,7 +1073,7 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 			attack_source = off_moveset
 	var granted := false
 	for atk_res in attack_source:
-		granted = _register_hand_attack(hand, atk_res as AttackData) or granted
+		granted = _register_hand_attack(hand, _resolve_attack(inst, atk_res as AttackData)) or granted
 	if data.grants_casting:
 		for spell in get_castable_spells():
 			granted = _register_hand_spell(hand, spell) or granted
@@ -1072,12 +1082,20 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 			granted = _register_hand_spell(hand, spell_res as SpellData) or granted
 	# Innate-spell riders grant a hand-local castable that bypasses prep slots. _do_cast resolves
 	# from _hand_spells[hand], so registering the instance's granted spells here is sufficient.
-	var inst := _inventory.get_equipped_instance(slot)
 	if inst != null:
 		for spell in inst.granted_innate_spells():
 			granted = _register_hand_spell(hand, spell as SpellData) or granted
 	if not granted:
 		_register_hand_attack(hand, _UNARMED)
+
+
+## Maps a weapon's authored base attack to the tier this particular instance has been trained to
+## (town Trainer). Falls back to the base attack when the item has no instance — the base weapon
+## resource is shared, so training lives on the instance alone.
+func _resolve_attack(inst: ItemInstance, atk: AttackData) -> AttackData:
+	if inst == null:
+		return atk
+	return inst.effective_attack(atk)
 
 
 func _register_hand_attack(hand: Hand, atk: AttackData) -> bool:

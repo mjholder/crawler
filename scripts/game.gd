@@ -6,6 +6,15 @@ const TARGET_OVERLAY_SCENE := preload("res://scenes/target.tscn")
 ## Flat gold cost for one smith upgrade at the town Smith service (placeholder economy).
 const SMITH_COST := 25
 
+## Gold to train an attack, keyed by the rarity being trained INTO. Climbs steeply: training every
+## attack on a weapon promotes the weapon itself, so the last step of a tier buys a rider too.
+const TRAIN_COSTS := {
+	Enums.Rarity.UNCOMMON: 40,
+	Enums.Rarity.RARE: 90,
+	Enums.Rarity.EPIC: 180,
+	Enums.Rarity.LEGENDARY: 350,
+}
+
 # --- Screen Transform ---
 var screen_size: Vector2
 var screen_center: Vector2
@@ -17,6 +26,12 @@ var state: Enums.TurnState = Enums.TurnState.NO_TURN
 var game_started: bool = false
 var round_number: int = 0
 var _pre_dialogue_state: Enums.TurnState = Enums.TurnState.NO_TURN
+
+# --- Rider generation (town Trainer) ---
+# Promoting a weapon a rarity tier draws one rider from that tier's pool. Built once; no RNG state
+# of its own, so the roll uses this node's generator.
+var _rng := RandomNumberGenerator.new()
+var _rider_pool := RiderPool.new()
 
 # --- Lifecycle Signal Bus ---
 # game.gd is the sole publisher. Statuses, blessings, and equipment procs subscribe here.
@@ -81,6 +96,8 @@ var _self_vignette: ColorRect = null
 func _ready() -> void:
 	screen_size = get_viewport_rect().size
 	screen_center = screen_size / 2
+	_rng.randomize()
+	_rider_pool.build()
 	_setup_vignette()
 	set_player($Player)
 	$Player.position = screen_center
@@ -109,6 +126,9 @@ func _ready() -> void:
 	_gui.town_smith_requested.connect(_on_gui_town_smith_requested)
 	_gui.smith_upgrade_requested.connect(_on_gui_smith_upgrade_requested)
 	_gui.smith_leave_requested.connect(_on_gui_smith_leave_requested)
+	_gui.town_trainer_requested.connect(_on_gui_town_trainer_requested)
+	_gui.trainer_train_requested.connect(_on_gui_trainer_train_requested)
+	_gui.trainer_leave_requested.connect(_on_gui_trainer_leave_requested)
 	_gui.town_travel_requested.connect(_on_gui_town_travel_requested)
 
 	_enter_main_menu()
@@ -967,6 +987,67 @@ func _on_gui_smith_upgrade_requested(index: int) -> void:
 
 func _on_gui_smith_leave_requested() -> void:
 	_gui.hide_smith_panel()
+	_gui.show_town_panel()
+
+
+# --- Trainer ---
+
+## Trainer service: train individual weapon attacks up their authored tier chains. Shares the
+## Smith's weapon list so a row index resolves the same way.
+func _on_gui_town_trainer_requested() -> void:
+	if not current_event is EndActEvent:
+		return
+	_gui.hide_town_panel()
+	_gui.show_trainer_panel(_upgradable_weapons(), player.gold, TRAIN_COSTS)
+
+
+## Trains one attack a tier. When every attack on the weapon has reached the next rarity, the
+## weapon itself is promoted and draws one rider from that rarity's pool — riders accumulate, so
+## a long-invested weapon carries several.
+func _on_gui_trainer_train_requested(weapon_index: int, attack_index: int) -> void:
+	var weapons := _upgradable_weapons()
+	if weapon_index < 0 or weapon_index >= weapons.size():
+		return
+	var inst: ItemInstance = weapons[weapon_index]
+	if attack_index < 0 or attack_index >= inst.base.attacks.size():
+		return
+	var base_attack := inst.base.attacks[attack_index] as AttackData
+	if not inst.can_train_attack(base_attack):
+		return
+	var next := inst.next_attack_tier(base_attack)
+	var cost := int(TRAIN_COSTS.get(next.rarity, 0))
+	if not player.spend_gold(cost):
+		return
+	inst.train_attack(base_attack)
+	_gui.show_trainer_status("%s becomes %s." % [base_attack.display_name, next.display_name])
+	_apply_weapon_promotion(inst)
+	# The hand holds the old tier's AttackData until the moveset is rebuilt.
+	player.refresh_hand_actions()
+	_gui.update_player_gold(player.gold)
+	_gui.refresh_trainer_panel(_upgradable_weapons(), player.gold)
+
+
+## Promotes the weapon a rarity tier if all of its attacks have reached the next one, granting a
+## rider from the new tier's pool. The pool may be empty (no rider authored at that rarity yet) —
+## the promotion still stands, it just carries no rider.
+func _apply_weapon_promotion(inst: ItemInstance) -> void:
+	var promo := inst.pending_promotion_rarity()
+	if promo < 0:
+		return
+	inst.set_rarity(promo as Enums.Rarity)
+	var tier_name: String = Enums.RARITY_NAMES.get(promo, "")
+	var rider: RiderData = _rider_pool.pick_of_rarity(promo as Enums.Rarity, _rng)
+	if rider == null:
+		_gui.show_trainer_status("%s ascends to %s!" % [inst.base.item_name, tier_name])
+		return
+	inst.add_rider(rider)
+	_gui.show_trainer_status(
+		"%s ascends to %s! Gained rider: %s." % [inst.base.item_name, tier_name, rider.rider_name]
+	)
+
+
+func _on_gui_trainer_leave_requested() -> void:
+	_gui.hide_trainer_panel()
 	_gui.show_town_panel()
 
 
