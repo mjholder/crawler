@@ -1,7 +1,7 @@
 {
   "EquipmentData": {
     "stat_modifiers": { "key_type": "Enums.Stat", "value_type": "float" },
-    "attacks": { "element_type": "AttackData" },
+    "attacks": { "element_type": "AttackChain" },
     "on_equip_effects": { "element_type": "Effect" },
     "on_unequip_effects": { "element_type": "Effect" },
     "proc_effects": { "element_type": "ProcDef" },
@@ -9,8 +9,8 @@
   },
   "WeaponData": {
     "innate_spells": { "element_type": "SpellData" },
-    "locked_offhand_attacks": { "element_type": "AttackData" },
-    "as_offhand_attacks": { "element_type": "AttackData" }
+    "locked_offhand_attacks": { "element_type": "AttackChain" },
+    "as_offhand_attacks": { "element_type": "AttackChain" }
   },
   "TagData": {
     "stat_modifiers": { "key_type": "Enums.Stat", "value_type": "float" },

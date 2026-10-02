@@ -1011,15 +1011,16 @@ func _on_gui_trainer_train_requested(weapon_index: int, attack_index: int) -> vo
 	var inst: ItemInstance = weapons[weapon_index]
 	if attack_index < 0 or attack_index >= inst.base.attacks.size():
 		return
-	var base_attack := inst.base.attacks[attack_index] as AttackData
-	if not inst.can_train_attack(base_attack):
+	var chain: AttackChain = inst.base.attacks[attack_index]
+	if not inst.can_train_attack(chain):
 		return
-	var next := inst.next_attack_tier(base_attack)
-	var cost := int(TRAIN_COSTS.get(next.rarity, 0))
+	var current := inst.effective_attack(chain)
+	var next := inst.next_attack_tier(chain)
+	var cost := int(TRAIN_COSTS.get(chain.next_rarity(inst.attack_tier(chain)), 0))
 	if not player.spend_gold(cost):
 		return
-	inst.train_attack(base_attack)
-	_gui.show_trainer_status("%s becomes %s." % [base_attack.display_name, next.display_name])
+	inst.train_attack(chain)
+	_gui.show_trainer_status("%s becomes %s." % [current.display_name, next.display_name])
 	_apply_weapon_promotion(inst)
 	# The hand holds the old tier's AttackData until the moveset is rebuilt.
 	player.refresh_hand_actions()

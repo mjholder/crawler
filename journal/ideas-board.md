@@ -30,6 +30,7 @@ kanban-plugin: board
 
 ## Done
 
+- [ ] Attack Lineage — External Chain Structure — Replace `AttackData.lineage_id` + one-way `next_tier` with an external resource holding one attack per rarity tier (`AttackChain`); weapons reference chains. [[ideas/attack-lineage-external-structure]]
 - [ ] Martial utility verbs — Bleed, Shatter, Brace — Non-magic verb set mirroring the elemental matrix; systems shipped, .tres content and Sentinel kit unauthored. [[ideas/martial-utility-verbs]]
 - [ ] Elemental signature identities — Poison, Fire, Lightning, Frost — Concrete mechanics for four elemental signatures; systems shipped, .tres content unauthored. [[ideas/elemental-signature-identities]]
 - [ ] Pierce as a percentage split instead of a flat armor reduction — Two-stream ratio split shipped (`floor(amount * pierce)` to HP, remainder to armor) with tooltips + tooling; weapon/enchant pierce-tier authoring and Frost tuning remain. [[ideas/pierce-as-percentage-split]]

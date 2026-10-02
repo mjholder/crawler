@@ -47,6 +47,7 @@ export const CONTENT_TYPES = [
   { label: "Tags",         cls: "TagData",          dir: "res://resources/tags/" },
   { label: "Riders",       cls: "RiderData",        dir: "res://resources/riders/" },
   { label: "Attacks",      cls: "AttackData",       dir: "res://resources/attacks/" },
+  { label: "Attack Chains",cls: "AttackChain",      dir: "res://resources/attacks/chains/" },
   { label: "Enemy Patterns",cls: "EnemyPatternData", dir: "res://resources/enemy_patterns/" },
   { label: "Enemy Moves",  cls: "EnemyMoveData",    dir: "res://resources/enemy_moves/" },
   { label: "Effects",      cls: "DamageEffect",     dir: "res://resources/effects/" },

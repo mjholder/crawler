@@ -37,6 +37,12 @@ export const FIELD_VISIBILITY: Record<string, FieldPredicate> = {
     }
   },
 
+  AttackChain: () => {
+    // Every AttackChain field is a rarity slot, all owned by the dedicated
+    // AttackChainBuilder panel rendered above the generic fields.
+    return false;
+  },
+
   PatronSaintData: (propName) => {
     // A saint's lineage_id and tiers are owned by the dedicated LineageBuilder
     // panel (rendered above the generic fields), so hide them from the generic

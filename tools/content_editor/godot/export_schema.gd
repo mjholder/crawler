@@ -26,6 +26,7 @@ const RESOURCE_SCRIPTS: Array[String] = [
 	"res://scripts/consumable_data.gd",
 	"res://scripts/action_data.gd",
 	"res://scripts/attack_data.gd",
+	"res://scripts/attack_chain.gd",
 	"res://scripts/enemy_move_data.gd",
 	"res://scripts/enemy_pattern_data.gd",
 	"res://scripts/shop_data.gd",

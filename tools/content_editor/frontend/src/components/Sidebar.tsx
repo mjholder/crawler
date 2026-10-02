@@ -29,6 +29,7 @@ const TOC: Array<{ heading: string; items: Array<{ label: string; anchor: string
       { label: "WeaponData", anchor: "weapondata" },
       { label: "EquipmentData", anchor: "equipmentdata" },
       { label: "AttackData", anchor: "attackdata" },
+      { label: "AttackChain", anchor: "attackchain" },
       { label: "Effects", anchor: "effects" },
       { label: "ConditionalModifier", anchor: "conditionalmodifier" },
       { label: "ProcDef", anchor: "procdef" },

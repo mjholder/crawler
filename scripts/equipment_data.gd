@@ -25,7 +25,8 @@ extends Resource
 @export var default_riders: Array[RiderData] = []
 ## Hand actions this item grants when equipped. In dual-action combat these become the
 ## action group for the hand holding this item (mainhand = WEAPON slot, offhand = OFFHAND).
-@export var attacks: Array[Resource] = []  # Array[AttackData]
+## Each entry is an AttackChain; the hand fights with the tier the item instance has trained it to.
+@export var attacks: Array[AttackChain] = []
 ## When true this item is a spellcasting focus: its hand can cast the player's prepared
 ## repertoire (get_castable_spells). No focus in either hand means no casting at all.
 @export var grants_casting: bool = false

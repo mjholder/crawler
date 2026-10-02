@@ -42,6 +42,37 @@
 			],
 			"script": "res://scripts/action_data.gd"
 		},
+		"AttackChain": {
+			"extends": "",
+			"properties": [
+				{
+					"name": "common",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "uncommon",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "rare",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "epic",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "legendary",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				}
+			],
+			"script": "res://scripts/attack_chain.gd"
+		},
 		"AttackData": {
 			"extends": "ActionData",
 			"properties": [
@@ -52,26 +83,6 @@
 				{
 					"name": "upgrade_scale",
 					"type": "float"
-				},
-				{
-					"enum_values": {
-						"Common": 0,
-						"Epic": 3,
-						"Legendary": 4,
-						"Rare": 2,
-						"Uncommon": 1
-					},
-					"name": "rarity",
-					"type": "enum"
-				},
-				{
-					"name": "lineage_id",
-					"type": "StringName"
-				},
-				{
-					"name": "next_tier",
-					"resource_type": "Resource",
-					"type": "Resource"
 				},
 				{
 					"name": "display_name",
@@ -452,7 +463,7 @@
 					"type": "Array"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "attacks",
 					"type": "Array"
 				},
@@ -730,7 +741,7 @@
 					"type": "Array"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "attacks",
 					"type": "Array"
 				},
@@ -1483,7 +1494,7 @@
 					"type": "Array"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "attacks",
 					"type": "Array"
 				},
@@ -1578,12 +1589,12 @@
 					"type": "enum"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "locked_offhand_attacks",
 					"type": "Array"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "as_offhand_attacks",
 					"type": "Array"
 				},
@@ -1674,7 +1685,7 @@
 					"type": "Array"
 				},
 				{
-					"element_type": "AttackData",
+					"element_type": "AttackChain",
 					"name": "attacks",
 					"type": "Array"
 				},

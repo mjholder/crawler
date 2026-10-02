@@ -6,8 +6,9 @@
 [ext_resource type="Texture2D" uid="uid://bx8qgjpp08r0n" path="res://assets/sprites/weapons/battle_axe/idle.png" id="4_idle"]
 [ext_resource type="Texture2D" uid="uid://bj083b7w7egw7" path="res://assets/sprites/weapons/battle_axe/icon.png" id="5_icon"]
 [ext_resource type="PackedScene" uid="uid://bkwtkj4t1b4se" path="res://scenes/weapon.tscn" id="6_scene"]
-[ext_resource type="Resource" path="res://resources/attacks/holy_strike.tres" id="7_holy"]
-[ext_resource type="Resource" path="res://resources/attacks/skull_bash.tres" id="8_bash"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/holy_strike.tres" id="7_holy"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/skull_bash.tres" id="8_bash"]
+[ext_resource type="Script" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_windup"]
 atlas = ExtResource("2_windup")
@@ -55,4 +56,4 @@ stat_modifiers = {
 scene = ExtResource("6_scene")
 price = 80
 grants_casting = true
-attacks = Array[Resource]([ExtResource("7_holy"), ExtResource("8_bash")])
+attacks = Array[ExtResource("attack_chain_script")]([ExtResource("7_holy"), ExtResource("8_bash")])

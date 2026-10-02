@@ -7,7 +7,7 @@ extends Control
 ## the "one step above the weapon" cap otherwise reads as arbitrary.
 ##
 ## Follows the index-based contract SmithPanel established: this panel only ever emits row indices,
-## and game.gd rebuilds the same-ordered lists to resolve them back to an ItemInstance / AttackData.
+## and game.gd rebuilds the same-ordered lists to resolve them back to an ItemInstance / AttackChain.
 
 # --- Signals ---
 
@@ -106,37 +106,39 @@ func _build_attack_rows(player_gold: int) -> void:
 	var inst: ItemInstance = _weapons[_selected]
 	_update_promotion_label(inst)
 	for i in inst.base.attacks.size():
-		var base_attack := inst.base.attacks[i] as AttackData
-		if base_attack == null:
+		var chain: AttackChain = inst.base.attacks[i]
+		if chain == null or inst.effective_attack(chain) == null:
 			continue
-		_attack_list.add_child(_make_attack_row(inst, base_attack, i, player_gold))
+		_attack_list.add_child(_make_attack_row(inst, chain, i, player_gold))
 
 
-func _make_attack_row(inst: ItemInstance, base_attack: AttackData, index: int, player_gold: int) -> Button:
-	var current := inst.effective_attack(base_attack)
-	var next := inst.next_attack_tier(base_attack)
+func _make_attack_row(inst: ItemInstance, chain: AttackChain, index: int, player_gold: int) -> Button:
+	var current := inst.effective_attack(chain)
+	var current_tier := inst.attack_tier(chain)
+	var next_rarity := chain.next_rarity(current_tier)
 	var btn := Button.new()
 	btn.add_theme_font_size_override("font_size", 20)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.add_theme_color_override("font_color", _rarity_color(current.rarity))
+	btn.add_theme_color_override("font_color", _rarity_color(current_tier))
 
-	var label := "%s  (%s)" % [current.display_name, _rarity_name(current.rarity)]
+	var label := "%s  (%s)" % [current.display_name, _rarity_name(current_tier)]
 
 	# Three distinct disabled states, each spelled out — a bare greyed button leaves the player
 	# guessing which rule stopped them.
-	if next == null:
+	if next_rarity == -1:
 		btn.text = "%s   —   Mastered" % label
 		btn.disabled = true
 		return btn
-	if not inst.can_train_attack(base_attack):
+	if not inst.can_train_attack(chain):
 		# Capped by the weapon's own tier: an attack may sit at most one rarity step ahead.
-		btn.text = "%s   —   Requires %s weapon" % [label, _rarity_name(int(next.rarity) - 1)]
+		btn.text = "%s   —   Requires %s weapon" % [label, _rarity_name(next_rarity - 1)]
 		btn.disabled = true
 		return btn
 
-	var cost := _cost_for(next.rarity)
+	var next := chain.tier(next_rarity)
+	var cost := _cost_for(next_rarity)
 	btn.text = "%s  →  %s (%s)   —   Train (%dg)" % [
-		label, next.display_name, _rarity_name(next.rarity), cost
+		label, next.display_name, _rarity_name(next_rarity), cost
 	]
 	btn.disabled = player_gold < cost
 	btn.pressed.connect(func() -> void: train_requested.emit(_selected, index))
@@ -157,13 +159,14 @@ func _update_promotion_label(inst: ItemInstance) -> void:
 	# An attack with no authored next tier that still sits below the goal can never reach it, so the
 	# weapon can never ascend. Say which one rather than leaving an unreachable "2 / 3" on screen.
 	var blocked: Array[String] = []
-	for atk_res in inst.base.attacks:
-		var base_attack := atk_res as AttackData
-		if base_attack == null:
+	for chain in inst.base.attacks:
+		if chain == null:
 			continue
-		var resolved := inst.effective_attack(base_attack)
-		if int(resolved.rarity) < goal and resolved.next_tier == null:
-			blocked.append(resolved.display_name)
+		var tier := inst.attack_tier(chain)
+		if tier < goal and chain.next_rarity(tier) == -1:
+			var resolved := inst.effective_attack(chain)
+			if resolved != null:
+				blocked.append(resolved.display_name)
 	if not blocked.is_empty():
 		_promotion_label.text = "Cannot ascend to %s — %s %s no further training." % [
 			_rarity_name(goal),

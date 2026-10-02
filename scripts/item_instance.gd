@@ -31,10 +31,11 @@ var tags: Array = []  # Array[TagData]
 ## decided at generation time by drawing from the rarity-matched pool (RiderPool); every rider on the
 ## instance applies — rarity is metadata on the rider, not a runtime gate.
 var riders: Array = []  # Array[RiderData]
-## Town-Trainer progress: how many authored tiers each attack lineage has been trained past its
-## base. Keyed by AttackData.lineage_id so the shared base weapon can keep referencing only the
-## tier-0 attacks — training must never mutate the base, which every instance of that weapon shares.
-var attack_ranks: Dictionary = {}  # StringName lineage_id -> int
+## Town-Trainer progress: the rarity tier each AttackChain has been trained to. Keyed by the chain's
+## resource_path (the same way tags and riders serialize) so the shared base weapon keeps
+## referencing only its chains — training must never mutate the base, which every instance of that
+## weapon shares. An absent key means the chain's base tier (untrained).
+var attack_tiers: Dictionary = {}  # String chain resource_path -> int (Enums.Rarity)
 
 
 func _init(base_data: EquipmentData = null) -> void:
@@ -169,67 +170,63 @@ func granted_innate_spells() -> Array:
 
 # --- Attack training (town Trainer) ---
 
-## How many authored tiers `base_attack`'s lineage has been trained past its base form.
-func attack_rank(base_attack: AttackData) -> int:
-	if base_attack == null:
-		return 0
-	return int(attack_ranks.get(base_attack.lineage_id, 0))
+## The rarity tier `chain` has been trained to on this instance — its base tier when untrained.
+func attack_tier(chain: AttackChain) -> int:
+	if chain == null:
+		return -1
+	return int(attack_tiers.get(chain.resource_path, chain.base_rarity()))
 
 
-## The attack this instance actually fights with: `base_attack` walked `attack_rank` tiers up its
-## authored chain. Falls back to the deepest tier that exists if a saved rank outruns the chain
-## (content may be re-authored shorter under an old save), so this never returns null for a
-## non-null input.
-func effective_attack(base_attack: AttackData) -> AttackData:
-	if base_attack == null:
+## The attack this instance actually fights with from `chain`. Resolves through
+## AttackChain.resolve(), so a saved tier whose slot was re-authored away degrades to the nearest
+## lower form rather than returning null.
+func effective_attack(chain: AttackChain) -> AttackData:
+	if chain == null:
 		return null
-	var current := base_attack
-	for _i in attack_rank(base_attack):
-		var next := current.next_tier as AttackData
-		if next == null:
-			break
-		current = next
-	return current
+	return chain.resolve(attack_tier(chain))
 
 
-## True when this attack has an authored next tier AND that tier stays within one rarity step of
-## the weapon's own rarity — the Trainer's core rule. Gating on the next tier's authored rarity
-## (rather than assuming one step == one tier) keeps a chain that jumps a tier honest.
-func can_train_attack(base_attack: AttackData) -> bool:
-	var next := next_attack_tier(base_attack)
-	if next == null:
+## The authored tier `chain` would be trained into, or null when it is fully mastered.
+func next_attack_tier(chain: AttackChain) -> AttackData:
+	if chain == null:
+		return null
+	return chain.tier(chain.next_rarity(attack_tier(chain)))
+
+
+## True when `chain` has a filled slot above its current tier AND that slot stays within one rarity
+## step of the weapon's own rarity — the Trainer's core rule. Gating on the next filled slot (rather
+## than assuming one step == one tier) keeps a chain with gaps honest.
+func can_train_attack(chain: AttackChain) -> bool:
+	if chain == null:
 		return false
-	return int(next.rarity) <= int(rarity) + 1
+	var next := chain.next_rarity(attack_tier(chain))
+	return next != -1 and next <= int(rarity) + 1
 
 
-## The authored tier `base_attack` would be trained into, or null when it is fully mastered.
-func next_attack_tier(base_attack: AttackData) -> AttackData:
-	var current := effective_attack(base_attack)
-	return current.next_tier as AttackData if current != null else null
-
-
-## Trains one attack one tier up its chain. Callers gate on can_train_attack() first.
-func train_attack(base_attack: AttackData) -> void:
-	if base_attack == null:
+## Trains `chain` one filled slot up. Callers gate on can_train_attack() first.
+func train_attack(chain: AttackChain) -> void:
+	if chain == null:
 		return
-	attack_ranks[base_attack.lineage_id] = attack_rank(base_attack) + 1
+	var next := chain.next_rarity(attack_tier(chain))
+	if next == -1:
+		return
+	attack_tiers[chain.resource_path] = next
 
 
-## The rarity every attack in the weapon's primary moveset has now reached, when that is strictly
+## The rarity every chain in the weapon's primary moveset has now reached, when that is strictly
 ## above this item's own rarity — i.e. the tier this weapon is ready to be promoted into. Returns
 ## -1 when the moveset is empty or any attack still lags behind.
 ##
-## Only `base.attacks` counts. Offhand movesets still resolve upgraded when they share a lineage,
+## Only `base.attacks` counts. Offhand movesets still resolve upgraded when they share a chain,
 ## but leaving them out keeps the "N / M attacks trained" readout unambiguous.
 func pending_promotion_rarity() -> int:
 	if base == null or base.attacks.is_empty():
 		return -1
 	var lowest := -1
-	for atk_res in base.attacks:
-		var resolved := effective_attack(atk_res as AttackData)
-		if resolved == null:
+	for chain in base.attacks:
+		var tier := attack_tier(chain)
+		if tier == -1:
 			return -1
-		var tier := int(resolved.rarity)
 		if lowest == -1 or tier < lowest:
 			lowest = tier
 	return lowest if lowest > int(rarity) else -1
@@ -241,9 +238,8 @@ func attacks_at_rarity(tier: int) -> int:
 	if base == null:
 		return 0
 	var count := 0
-	for atk_res in base.attacks:
-		var resolved := effective_attack(atk_res as AttackData)
-		if resolved != null and int(resolved.rarity) >= tier:
+	for chain in base.attacks:
+		if attack_tier(chain) >= tier:
 			count += 1
 	return count
 
@@ -282,17 +278,13 @@ func to_dict() -> Dictionary:
 	for rider in riders:
 		if rider != null and rider.resource_path != "":
 			rider_paths.append(rider.resource_path)
-	# StringName keys round-trip through JSON as plain strings; from_dict restores them.
-	var rank_out: Dictionary = {}
-	for lineage in attack_ranks:
-		rank_out[String(lineage)] = int(attack_ranks[lineage])
 	return {
 		"base": base.resource_path if base != null else "",
 		"upgrade_level": upgrade_level,
 		"rarity": int(rarity),
 		"tags": tag_paths,
 		"riders": rider_paths,
-		"attack_ranks": rank_out,
+		"attack_tiers": attack_tiers.duplicate(),
 	}
 
 
@@ -316,8 +308,9 @@ static func from_dict(d: Dictionary) -> ItemInstance:
 		var rider := load(rider_path)
 		if rider != null:
 			inst.riders.append(rider)
-	# Saves predating the Trainer have no "attack_ranks" key — .get() defaults to empty (untrained).
-	var saved_ranks: Dictionary = d.get("attack_ranks", {})
-	for lineage in saved_ranks:
-		inst.attack_ranks[StringName(lineage)] = int(saved_ranks[lineage])
+	# Saves predating AttackChain have no "attack_tiers" key (their old lineage-keyed
+	# "attack_ranks" is ignored) — .get() defaults to empty, i.e. untrained.
+	var saved_tiers: Dictionary = d.get("attack_tiers", {})
+	for chain_path in saved_tiers:
+		inst.attack_tiers[String(chain_path)] = int(saved_tiers[chain_path])
 	return inst

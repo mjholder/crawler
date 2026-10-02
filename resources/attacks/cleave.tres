@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
 [ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/damage_str_half.tres" id="2_effect"]
-[ext_resource type="Resource" path="res://resources/attacks/cleave_uncommon.tres" id="3_next"]
 
 [resource]
 script = ExtResource("1_script")
@@ -11,5 +10,3 @@ description = "A wide swing hitting all enemies"
 target_mode = 1
 cooldown = 2
 effects = Array[Resource]([ExtResource("2_effect")])
-lineage_id = &"cleave"
-next_tier = ExtResource("3_next")

@@ -1056,8 +1056,8 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 			# The two-hander in the mainhand owns these attacks, so its instance carries their
 			# training ranks.
 			var main_inst := _inventory.get_equipped_instance(Enums.Slot.WEAPON)
-			for atk_res in wdata.locked_offhand_attacks:
-				_register_hand_attack(hand, _resolve_attack(main_inst, atk_res as AttackData))
+			for chain in wdata.locked_offhand_attacks:
+				_register_hand_attack(hand, _resolve_attack(main_inst, chain))
 		return
 	var data := _inventory.get_equipped(slot)
 	if data == null:
@@ -1066,14 +1066,14 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 	var inst := _inventory.get_equipped_instance(slot)
 	# A weapon placed in the offhand uses its as_offhand_attacks moveset if it defines one,
 	# otherwise its normal attacks.
-	var attack_source: Array = data.attacks
+	var attack_source: Array[AttackChain] = data.attacks
 	if slot == Enums.Slot.OFFHAND and data is WeaponData:
 		var off_moveset := (data as WeaponData).as_offhand_attacks
 		if not off_moveset.is_empty():
 			attack_source = off_moveset
 	var granted := false
-	for atk_res in attack_source:
-		granted = _register_hand_attack(hand, _resolve_attack(inst, atk_res as AttackData)) or granted
+	for chain in attack_source:
+		granted = _register_hand_attack(hand, _resolve_attack(inst, chain)) or granted
 	if data.grants_casting:
 		for spell in get_castable_spells():
 			granted = _register_hand_spell(hand, spell) or granted
@@ -1089,13 +1089,15 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 		_register_hand_attack(hand, _UNARMED)
 
 
-## Maps a weapon's authored base attack to the tier this particular instance has been trained to
-## (town Trainer). Falls back to the base attack when the item has no instance — the base weapon
-## resource is shared, so training lives on the instance alone.
-func _resolve_attack(inst: ItemInstance, atk: AttackData) -> AttackData:
+## Maps one of a weapon's AttackChains to the tier this particular instance has been trained to
+## (town Trainer). Falls back to the chain's base tier when the item has no instance — the base
+## weapon resource is shared, so training lives on the instance alone.
+func _resolve_attack(inst: ItemInstance, chain: AttackChain) -> AttackData:
+	if chain == null:
+		return null
 	if inst == null:
-		return atk
-	return inst.effective_attack(atk)
+		return chain.resolve(chain.base_rarity())
+	return inst.effective_attack(chain)
 
 
 func _register_hand_attack(hand: Hand, atk: AttackData) -> bool:

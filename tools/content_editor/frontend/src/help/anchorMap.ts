@@ -2,6 +2,7 @@ const CLASS_TO_ANCHOR: Record<string, string> = {
   WeaponData: "weapondata",
   EquipmentData: "equipmentdata",
   AttackData: "attackdata",
+  AttackChain: "attackchain",
   DamageEffect: "effects",
   HealEffect: "effects",
   BuffEffect: "effects",

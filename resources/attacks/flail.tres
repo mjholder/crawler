@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
 [ext_resource type="Resource" path="res://resources/effects/flail_damage.tres" id="2_dmg"]
 [ext_resource type="Resource" path="res://resources/effects/apply_poison.tres" id="3_apply_poison"]
-[ext_resource type="Resource" path="res://resources/attacks/flail_uncommon.tres" id="4_next"]
 
 [resource]
 script = ExtResource("1_script")
@@ -12,5 +11,3 @@ description = "A wild spin that strikes all enemies and disperses poison"
 target_mode = 1
 cooldown = 2
 effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_apply_poison")])
-lineage_id = &"flail"
-next_tier = ExtResource("4_next")

@@ -6,11 +6,12 @@
 [ext_resource type="Texture2D" uid="uid://bx8qgjpp08r0n" path="res://assets/sprites/weapons/battle_axe/idle.png" id="4_idle"]
 [ext_resource type="Texture2D" uid="uid://bj083b7w7egw7" path="res://assets/sprites/weapons/battle_axe/icon.png" id="5_icon"]
 [ext_resource type="PackedScene" uid="uid://bkwtkj4t1b4se" path="res://scenes/weapon.tscn" id="6_scene"]
-[ext_resource type="Resource" uid="uid://drnd2r6dmmtwr" path="res://resources/attacks/stab.tres" id="7_stab"]
-[ext_resource type="Resource" uid="uid://beqcg18655hs7" path="res://resources/attacks/assassinate.tres" id="8_assassinate"]
-[ext_resource type="Resource" uid="uid://biyivwbw1eki7" path="res://resources/attacks/flail.tres" id="9_flail"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/stab.tres" id="7_stab"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/assassinate.tres" id="8_assassinate"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/flail.tres" id="9_flail"]
 [ext_resource type="Script" uid="uid://bhd611piw5n14" path="res://scripts/proc_def.gd" id="10_procd"]
 [ext_resource type="Resource" path="res://resources/effects/vorpal_self_damage.tres" id="11_self_dmg"]
+[ext_resource type="Script" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
 
 [sub_resource type="Resource" id="ProcDef_self_damage"]
 script = ExtResource("10_procd")
@@ -52,7 +53,7 @@ animations = [{
 [resource]
 script = ExtResource("1_script")
 hand_restriction = 2
-as_offhand_attacks = Array[Resource]([ExtResource("7_stab")])
+as_offhand_attacks = Array[ExtResource("attack_chain_script")]([ExtResource("7_stab")])
 item_name = "Vorpal Blade"
 power = 6.0
 scaling = 0.6
@@ -62,5 +63,5 @@ sprite_frames = SubResource("SpriteFrames_main")
 paper_doll_front = ExtResource("5_icon")
 scene = ExtResource("6_scene")
 price = 120
-attacks = Array[Resource]([ExtResource("7_stab"), ExtResource("8_assassinate"), ExtResource("9_flail")])
+attacks = Array[ExtResource("attack_chain_script")]([ExtResource("7_stab"), ExtResource("8_assassinate"), ExtResource("9_flail")])
 proc_effects = Array[Resource]([SubResource("ProcDef_self_damage")])

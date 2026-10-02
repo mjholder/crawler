@@ -58,7 +58,7 @@ Spell referencing a shared effect:
 Weapon with a stat modifier dict and an inline proc:
 ```json
 { "item_name": "Battle Axe", "description": "One Handed axe", "price": 80,
-  "attacks": [ { "__ref": "res://resources/attacks/slash.tres" } ],
+  "attacks": [ { "__ref": "res://resources/attacks/chains/slash.tres" } ],
   "stat_modifiers": { "0": 10, "__key_type": "int" },
   "proc_effects": [ {
     "_godot_meta": { "class": "ProcDef", "script": "res://scripts/proc_def.gd", "inline": true },
@@ -88,7 +88,8 @@ in an `effects` array:
 | `BlessingData` (reusable) | `res://resources/blessings/` |
 | `SpellData` | `res://resources/spells/` |
 | `TomeData` | `res://resources/tomes/` |
-| `AttackData` | `res://resources/attacks/` |
+| `AttackData` | `res://resources/attacks/` (upgrade tiers named `<chain>_<rarity>.tres`) |
+| `AttackChain` | `res://resources/attacks/chains/` — weapons' `attacks` / `as_offhand_attacks` / `locked_offhand_attacks` reference these, never bare `AttackData` |
 | `TagData` | `res://resources/tags/` |
 | `RiderData` family (`StackBonusRider` / `PotencyRider` / `InnateSpellRider`) | `res://resources/riders/` |
 | effects (`DamageEffect`/`HealEffect`/`BuffEffect`/`StatusEffect`) | `res://resources/effects/` (`buffs/`, `statuses/`) |
@@ -188,7 +189,7 @@ Example fixed magic weapon:
 ```json
 { "item_name": "Serpent's Kiss", "description": "...", "price": 140,
   "power": 8, "scaling": 0.5, "scaling_stat": 0,
-  "attacks": [ { "__ref": "res://resources/attacks/slash.tres" } ],
+  "attacks": [ { "__ref": "res://resources/attacks/chains/slash.tres" } ],
   "base_rarity": 2,
   "default_riders": [ { "__ref": "res://resources/riders/venomous.tres" } ] }
 ```

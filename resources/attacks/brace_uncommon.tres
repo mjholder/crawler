@@ -10,5 +10,3 @@ description = "A deeper stance — the surge of strength runs harder and holds a
 target_mode = 2
 cooldown = 3
 effects = Array[Resource]([ExtResource("1_effect")])
-rarity = 1
-lineage_id = &"brace"

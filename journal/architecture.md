@@ -317,6 +317,8 @@ Phase 9 added the **three-layer character identity**: alongside `PlayerClassData
 
 **Phase 25 — the town Trainer: per-attack upgrade paths (2026-08-08).** A third mutation axis, *shape*, beside smithing (power) and rarity (scaling). `AttackData` gains `rarity`, `lineage_id`, and `next_tier` (typed `Resource` to dodge the self-referencing `class_name` load cycle) — a **linked chain of hand-authored tiers**, so weapons keep referencing only their tier-0 attacks and no existing content needed editing. `ItemInstance` gains `attack_ranks: Dictionary` (`lineage_id → steps trained`, keyed by lineage so the shared base `WeaponData` stays immutable) and resolves the fought-with move via `effective_attack()`; `can_train_attack()` enforces **the cap — an attack may never sit more than one rarity step above its weapon**. `Player._build_hand_actions` routes every attack through `_resolve_attack(inst, atk)` (locked-offhand attacks resolve through the *mainhand* instance that owns them), so the upgraded `AttackData` lands in `_hand_attacks` and `_weapon_slot_owning_attack` / `weapon_context_for` / cooldowns / `AttackPreview` all follow unchanged; new public `Player.refresh_hand_actions()` lets the Trainer re-register a hand without a re-equip. When **every** attack in `base.attacks` reaches the next tier, `pending_promotion_rarity()` reports it and `game._apply_weapon_promotion` calls `set_rarity()` + draws one rider via `RiderPool.pick_of_rarity()` (**the pool's first consumer**) — riders accumulate. `Enums.Rarity` gains `LEGENDARY` (+`RARITY_SCALING` 0.4) plus `RARITY_NAMES` / `RARITY_COLORS` (white/green/blue/purple/gold). Service wiring follows the established three-hop relay on the previously-dead Trainer button: `TownPanel.trainer_requested → GUI.town_trainer_requested → game._on_gui_town_trainer_requested` opens the new **`TrainerPanel`** (two-level selection: weapon → its attacks, rarity-colored rows, always-visible promotion progress, status line naming the granted rider); a row emits `train_requested(weapon_index, attack_index) → GUI.trainer_train_requested → game._on_gui_trainer_train_requested`, which spends from `Game.TRAIN_COSTS` (keyed by target rarity: 40/90/180/350), calls `ItemInstance.train_attack()`, applies any promotion, and refreshes in place. Reuses the Smith's `_upgradable_weapons()` and its index-based row contract. `attack_ranks` serializes with StringName keys restored on load (legacy saves default to untrained). Content: Uncommon tiers for the battle axe's three attacks, plus riders filling the empty Uncommon/Epic/Legendary pools. See [[design.md]] — Attack training is a third mutation axis, [[daily/2026-08-08]].
 
+**Phase 26 — attack chains become an external resource (2026-10-01).** The Phase 25 linked chain is replaced. New **`AttackChain`** (`Resource`) holds one `AttackData` slot per rarity (`common` / `uncommon` / `rare` / `epic` / `legendary`; gaps allowed) and walks in both directions (`tier(r)`, `base_rarity()`, `next_rarity(r)`, `prev_rarity(r)`, `resolve(r)`, `is_trainable()`). `AttackData` loses `rarity` / `lineage_id` / `next_tier` — a tier's rarity is the slot it sits in. `EquipmentData.attacks` and `WeaponData.as_offhand_attacks` / `locked_offhand_attacks` are now `Array[AttackChain]`; every previously-referenced attack got a chain in `resources/attacks/chains/` (17, four with Uncommon tiers). `ItemInstance.attack_ranks` (lineage → steps) becomes **`attack_tiers`** (chain `resource_path` → trained rarity, absent = base tier), and the training API (`attack_tier` / `effective_attack` / `next_attack_tier` / `can_train_attack` / `train_attack`) takes the chain. `Player._resolve_attack(inst, chain)`, `TrainerPanel` rows and `game._on_gui_trainer_train_requested` resolve through the chain; `_hand_attacks` still holds resolved `AttackData`, so everything downstream is unchanged. Content editor: `attack_chain.gd` added to the schema exporter allowlist, `annotations.json` element types switched to `AttackChain`, and a dedicated `AttackChainBuilder` panel (rarity-coloured slot rows + "+ new tier") replaces the generic form for chains. See [[design.md]] — Attack chains are an external per-rarity resource, [[daily/2026-10-01]].
+
 ```mermaid
 classDiagram
     class EquipmentData {
@@ -327,7 +329,7 @@ classDiagram
         +Enums.Slot slot
         +bool is_ring
         +int price
-        +Array~AttackData~ attacks
+        +Array~AttackChain~ attacks
         +bool grants_casting
         +Array on_equip_effects
         +Array on_unequip_effects
@@ -358,8 +360,8 @@ classDiagram
         +Array~Resource~ innate_spells
         +bool is_two_handed
         +HandRestriction hand_restriction
-        +Array~Resource~ locked_offhand_attacks
-        +Array~Resource~ as_offhand_attacks
+        +Array~AttackChain~ locked_offhand_attacks
+        +Array~AttackChain~ as_offhand_attacks
         +float power
         +float scaling
         +Enums.Stat scaling_stat
@@ -371,7 +373,7 @@ classDiagram
         +Enums.Rarity rarity
         +Array~TagData~ tags
         +Array~RiderData~ riders
-        +Dictionary attack_ranks
+        +Dictionary attack_tiers
         +effective_power() float
         +effective_scaling() float
         +effective_stat_modifiers() Dictionary
@@ -381,15 +383,15 @@ classDiagram
         +stack_bonus() int
         +granted_innate_spells() Array
         +smith_power_bonus(scale) float
-        +effective_attack(base_attack) AttackData
-        +attack_rank(base_attack) int
-        +can_train_attack(base_attack) bool
-        +next_attack_tier(base_attack) AttackData
+        +effective_attack(chain) AttackData
+        +attack_tier(chain) int
+        +can_train_attack(chain) bool
+        +next_attack_tier(chain) AttackData
         +pending_promotion_rarity() int
         +attacks_at_rarity(tier) int
         +smith(levels)
         +set_rarity(r)
-        +train_attack(base_attack)
+        +train_attack(chain)
         +add_tag(tag)
         +add_rider(rider)
         +to_dict() Dictionary
@@ -434,9 +436,20 @@ classDiagram
     class AttackData {
         +float power_coefficient
         +float upgrade_scale
-        +Enums.Rarity rarity
-        +StringName lineage_id
-        +Resource next_tier
+    }
+    class AttackChain {
+        <<Resource>>
+        +AttackData common
+        +AttackData uncommon
+        +AttackData rare
+        +AttackData epic
+        +AttackData legendary
+        +tier(rarity) AttackData
+        +base_rarity() int
+        +next_rarity(after) int
+        +prev_rarity(before) int
+        +resolve(rarity) AttackData
+        +is_trainable() bool
     }
     class SpellData {
         +float mana_cost
@@ -595,9 +608,9 @@ classDiagram
     BackgroundData o-- BlessingData : passive
     PatronSaintData o-- BlessingData : tiers
     ShopData o-- EquipmentData : stock
-    WeaponData o-- AttackData : attacks
-    AttackData ..> AttackData : next_tier (training chain)
-    ItemInstance ..> AttackData : effective_attack (attack_ranks)
+    WeaponData o-- AttackChain : attacks
+    AttackChain o-- AttackData : one tier per rarity
+    ItemInstance ..> AttackChain : effective_attack (attack_tiers)
     WeaponData o-- SpellData : innate_spells
     TomeData o-- SpellData : spell
     ActionData o-- Effect : effects

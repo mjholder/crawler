@@ -5,6 +5,7 @@ import { FIELD_VISIBILITY } from "../types/fieldVisibility.js";
 import { api } from "../api.js";
 import { FieldRenderer, FormRow } from "./FieldRenderer.js";
 import { LineageBuilder } from "./LineageBuilder.js";
+import { AttackChainBuilder } from "./AttackChainBuilder.js";
 import { WhereUsed } from "./WhereUsed.js";
 
 interface Props {
@@ -120,6 +121,15 @@ export function ResourceForm({ resPath, schema, onNavigate }: Props) {
       <div style={styles.fields}>
         {cls === "PatronSaintData" && (
           <LineageBuilder
+            data={data}
+            updateField={updateField}
+            schema={schema}
+            onNavigate={onNavigate}
+          />
+        )}
+        {cls === "AttackChain" && (
+          <AttackChainBuilder
+            resPath={resPath}
             data={data}
             updateField={updateField}
             schema={schema}

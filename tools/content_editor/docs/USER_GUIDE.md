@@ -24,6 +24,7 @@ Each section has an anchor so you can deep-link directly to it (e.g. `USER_GUIDE
 - [WeaponData](#weapondata)
 - [EquipmentData (Armor / Rings)](#equipmentdata)
 - [AttackData](#attackdata)
+- [AttackChain](#attackchain)
 - [Effects: Damage, Heal, Buff, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
@@ -377,7 +378,7 @@ it in combat.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `attacks` | The list of moves this weapon gives the player. Each entry is an `AttackData`. They are presented as action buttons on the player's turn. | Array of `AttackData` refs | `[slash.tres, cleave.tres, brace.tres]` |
+| `attacks` | The list of moves this weapon gives the player. Each entry is an `AttackChain` (see [AttackChain](#attackchain)); the hand fights with whichever tier the item has been trained to. They are presented as action buttons on the player's turn. | Array of `AttackChain` refs | `[chains/slash.tres, chains/cleave.tres, chains/brace.tres]` |
 | `innate_spells` | Spells automatically known (and castable) while this weapon is equipped. | Array of `SpellData` refs | `[]` |
 | `is_two_handed` | If true, equipping this weapon occupies the off-hand slot as well. | Checkbox | `false` |
 | `attack_sfx` | Sound played on attack. | Asset picker (AudioStream) | |
@@ -456,6 +457,27 @@ uses it (via its `effects` list) and how it looks/sounds.
 - `attack_name`: `"Cleave"`
 - `target_mode`: `ALL_ENEMIES`
 - `effects`: `[chop_damage.tres]`
+
+---
+
+### AttackChain
+
+One attack's upgrade path for the town Trainer: **one `AttackData` slot per rarity tier**
+(`common`, `uncommon`, `rare`, `epic`, `legendary`). Weapons reference chains, never bare
+attacks — an attack with no upgrades is simply a chain with only `common` filled. The slot an
+attack sits in *is* its rarity; there is no lineage id or next-tier pointer to keep in sync.
+Empty slots are allowed — training jumps to the next filled one, still subject to the
+"one rarity step above the weapon" cap.
+
+Chains live in `res://resources/attacks/chains/`; the tier attacks themselves stay in
+`res://resources/attacks/`. The form shows a **Tiers** panel with one rarity-coloured row per
+slot. An empty row's **+ new tier** button creates `<chain>_<rarity>.tres` seeded from the
+nearest filled tier below it (same target mode, cooldown, effects) and wires it into the slot —
+then edit the new attack and **Save** the chain.
+
+**Example — Slash (`chains/slash.tres`):**
+- `common`: `slash.tres` ("Slash")
+- `uncommon`: `slash_uncommon.tres` ("Rending Slash")
 
 ---
 

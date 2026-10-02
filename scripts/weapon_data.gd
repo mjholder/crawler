@@ -23,7 +23,7 @@ extends EquipmentData
 ## SELF buff or a bonus attack). Empty means the offhand is idle while a two-hander is equipped.
 ## NOTE: this is what the *locked* offhand does while THIS weapon sits in the mainhand — not
 ## what this weapon does when it is itself placed in the offhand (that is as_offhand_attacks).
-@export var locked_offhand_attacks: Array[Resource] = []  # Array[AttackData]
+@export var locked_offhand_attacks: Array[AttackChain] = []
 ## The hand's moveset when THIS weapon is equipped into the OFFHAND slot. Empty falls back to
 ## the weapon's normal `attacks`. Only meaningful for weapons flagged EITHER / OFFHAND_ONLY.
-@export var as_offhand_attacks: Array[Resource] = []  # Array[AttackData]
+@export var as_offhand_attacks: Array[AttackChain] = []

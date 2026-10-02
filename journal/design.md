@@ -19,6 +19,42 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Attack chains are an external per-rarity resource
+
+**Decision:** An attack's Trainer upgrade path moves out of `AttackData` into a new `AttackChain`
+resource holding **one `AttackData` slot per rarity** (`common` … `legendary`, gaps allowed).
+Weapons reference chains, not attacks — `EquipmentData.attacks`, `WeaponData.as_offhand_attacks`
+and `locked_offhand_attacks` are `Array[AttackChain]`, and an untrainable attack is a common-only
+chain. `AttackData.rarity`, `lineage_id` and `next_tier` are removed: a tier's rarity *is* its slot.
+`ItemInstance.attack_ranks` (lineage → steps) becomes `attack_tiers` (chain `resource_path` →
+trained rarity). Supersedes the linked-chain *shape* of "Attack training is a third mutation axis"
+below; the training mechanic (one-step-ahead cap, promote-on-full-training, rider draw) is unchanged.
+**Date:** 2026-10-01
+**Daily:** [[daily/2026-10-01]]
+**Context:** The `next_tier` linked list only walked forward, scattered a chain's shape across
+however many files pointed at each other, and made content-editor authoring clunky — hand-wiring
+`next_tier` pointers and stamping a matching `lineage_id` on every tier. See
+[[ideas/attack-lineage-external-structure]].
+**Alternatives considered:** (a) Keep weapons on tier-0 `AttackData` with a registry mapping it to
+its chain — no weapon edits, but a hidden global lookup and two ways to reach a chain. (b) Let
+weapon arrays hold *either* `AttackData` or `AttackChain` — minimal migration, but every consumer
+and the editor picker branch on type. (c) `tiers: Array[AttackData]` with an explicit per-tier
+`rarity` — flexible ordering, but rarity must be kept consistent by hand.
+**Rationale:** Per-rarity slots make the chain's shape visible in one file and walkable in both
+directions, and the editor can show it as five rarity-coloured rows with no cross-file id stamping.
+Chains-only keeps one uniform path through `Player._resolve_attack` / `ItemInstance` / the Trainer.
+The original reason to reject this — "every existing `attacks` array would need rewriting" — was a
+one-time migration of 10 weapons (17 chains). Keying `attack_tiers` by chain path matches how tags
+and riders already serialize, and still never mutates the shared base `WeaponData`. Storing the
+trained *rarity* (not a step count) means a save that outlives re-authored content resolves via
+`AttackChain.resolve()` to the nearest lower filled slot instead of walking off the end.
+**Trade-offs / risks:** Every attack now needs a chain file, even untrainable ones — a small
+authoring tax (the `create-weapon` skill and editor builder cover it). Chains must be standalone
+`.tres` files (inline sub-resources have no stable `resource_path` to key saves by). Renaming or
+moving a chain file orphans that chain's trained tier in existing saves (it falls back to
+untrained) — the same exposure tags/riders already have. Pre-change saves' `attack_ranks` are
+ignored (load as untrained).
+
 ## Attack training is a third mutation axis: shape
 
 **Decision:** The town Trainer upgrades *individual attacks* along authored tier chains, adding a

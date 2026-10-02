@@ -12,5 +12,3 @@ target_mode = 1
 cooldown = 2
 effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_apply_poison")])
 power_coefficient = 1.1
-rarity = 1
-lineage_id = &"flail"

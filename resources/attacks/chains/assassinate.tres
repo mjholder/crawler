@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="AttackChain" format=3]
+
+[ext_resource type="Script" path="res://scripts/attack_chain.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://beqcg18655hs7" path="res://resources/attacks/assassinate.tres" id="2_common"]
+
+[resource]
+script = ExtResource("1_script")
+common = ExtResource("2_common")

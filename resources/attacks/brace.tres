@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
 [ext_resource type="Resource" path="res://resources/effects/buff_str_20_3t.tres" id="1_ynduh"]
-[ext_resource type="Resource" path="res://resources/attacks/brace_uncommon.tres" id="2_next"]
 
 [resource]
 script = ExtResource("1_script")
@@ -11,5 +10,3 @@ description = "A defensive stance"
 target_mode = 2
 cooldown = 3
 effects = Array[Resource]([ExtResource("1_ynduh")])
-lineage_id = &"brace"
-next_tier = ExtResource("2_next")

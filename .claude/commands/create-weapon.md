@@ -20,6 +20,7 @@ Slot:  WEAPON=0  OFFHAND=6
 ```
 weapon_data.gd              uid://bkgb8ckvvwyft   path: res://scripts/weapon_data.gd
 attack_data.gd              uid://ccpry8dqx7266   path: res://scripts/attack_data.gd
+attack_chain.gd             uid://did4iwwcstadf   path: res://scripts/attack_chain.gd
 status_data.gd              uid://b6e1sgjh81xns   path: res://scripts/status_data.gd
 damage_effect.gd            uid://drp2lj1h0sptk   path: res://scripts/damage_effect.gd
 proc_def.gd                 uid://bhd611piw5n14   path: res://scripts/proc_def.gd
@@ -32,15 +33,23 @@ battle_axe/icon.png         uid://bj083b7w7egw7   path: res://assets/sprites/wea
 effects/statuses/poison.tres uid://b7kqmoyng5ydc  path: res://resources/effects/statuses/poison.tres
 ```
 
-## Existing attacks (reuse by reference)
+## Existing attack chains (reuse by reference)
+
+Weapons never reference an `AttackData` directly — every entry in `attacks` (and
+`as_offhand_attacks` / `locked_offhand_attacks`) is an **`AttackChain`**: one `AttackData` slot per
+rarity (`common`…`legendary`) for the town Trainer. Run `ls resources/attacks/chains/` for the
+full list; common picks:
 
 ```
-res://resources/attacks/slash.tres   — single enemy, STR/2 damage
-res://resources/attacks/cleave.tres  — all enemies, STR/2 damage
-res://resources/attacks/brace.tres   — self, applies STR buff
+res://resources/attacks/chains/slash.tres   — single enemy (trains → Rending Slash)
+res://resources/attacks/chains/cleave.tres  — all enemies (trains → Uncommon tier)
+res://resources/attacks/chains/brace.tres   — self, applies STR buff (trains → Iron Brace)
+res://resources/attacks/chains/stab.tres, thrust.tres, lunge.tres, flail.tres, … — common-only
 ```
 
-If the user wants an attack that doesn't exist, **create a new AttackData .tres** first, then reference it in the weapon. See "Creating a new attack" below.
+If the user wants an attack that doesn't exist, **create a new AttackData .tres** and a
+**common-only AttackChain** wrapping it, then reference the chain in the weapon. See "Creating a
+new attack" below.
 
 ## Existing proc-able effects
 
@@ -192,7 +201,23 @@ duration. Use `mode = 1` (MULTIPLY) to scale instead. `amount_expression` may us
 
 ## Creating a new attack
 
-When a requested attack isn't in the existing list, write a new `AttackData .tres` at `resources/attacks/<snake_name>.tres` **before** the weapon file. Reference it with a path-only ext_resource (no uid).
+When a requested attack isn't in the existing list, write a new `AttackData .tres` at `resources/attacks/<snake_name>.tres`, then a chain at `resources/attacks/chains/<snake_name>.tres` holding it in the `common` slot — both **before** the weapon file. The weapon references the **chain** with a path-only ext_resource (no uid).
+
+### AttackChain template (common-only)
+
+```
+[gd_resource type="Resource" script_class="AttackChain" format=3]
+
+[ext_resource type="Script" uid="uid://did4iwwcstadf" path="res://scripts/attack_chain.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/attacks/SNAKE_NAME.tres" id="2_common"]
+
+[resource]
+script = ExtResource("1_script")
+common = ExtResource("2_common")
+```
+
+Upgrade tiers (for the Trainer) are further AttackData files named `<snake_name>_<rarity>.tres`
+assigned to the `uncommon` / `rare` / `epic` / `legendary` slots — only author them if asked.
 
 TargetMode: SINGLE_ENEMY=0, ALL_ENEMIES=1, SELF=2
 
@@ -365,8 +390,9 @@ After collecting answers, generate the `.tres` content. Rules:
 [ext_resource type="Texture2D" uid="uid://bx8qgjpp08r0n" path="res://assets/sprites/weapons/battle_axe/idle.png" id="4_idle"]
 [ext_resource type="Texture2D" uid="uid://bj083b7w7egw7" path="res://assets/sprites/weapons/battle_axe/icon.png" id="5_icon"]
 [ext_resource type="PackedScene" uid="uid://bkwtkj4t1b4se" path="res://scenes/weapon.tscn" id="6_scene"]
-[ext_resource type="Resource" path="res://resources/attacks/slash.tres" id="7_slash"]
-[ext_resource type="Resource" path="res://resources/attacks/cleave.tres" id="8_cleave"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/slash.tres" id="7_slash"]
+[ext_resource type="Resource" path="res://resources/attacks/chains/cleave.tres" id="8_cleave"]
+[ext_resource type="Script" uid="uid://did4iwwcstadf" path="res://scripts/attack_chain.gd" id="9_chain_script"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_windup"]
 atlas = ExtResource("2_windup")
@@ -401,7 +427,7 @@ animations = [{
 
 [resource]
 script = ExtResource("1_script")
-attacks = Array[Resource]([ExtResource("7_slash"), ExtResource("8_cleave")])
+attacks = Array[ExtResource("9_chain_script")]([ExtResource("7_slash"), ExtResource("8_cleave")])
 item_name = "WEAPON NAME"
 description = "DESCRIPTION"
 sprite_frames = SubResource("SpriteFrames_main")
@@ -473,6 +499,7 @@ Write files in this order:
 1. New standalone effect .tres files (if any): `resources/effects/<snake_name>.tres`
 2. New status .tres files (if any): `resources/effects/statuses/<snake_name>.tres`
 3. New attack .tres files (if any): `resources/attacks/<snake_name>.tres`
+   then their chains: `resources/attacks/chains/<snake_name>.tres`
 4. Weapon: `resources/equipment/weapons/<snake_case_name>.tres`
    For mage/caster weapons: `resources/equipment/weapons/mage/<name>.tres`
 
