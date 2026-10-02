@@ -27,8 +27,8 @@ status_effect.gd  uid://csghuvkgsslk4   path: res://scripts/status_effect.gd
 ```
 Damage:
   res://resources/effects/damage_40_flat.tres       — 40 flat damage
-  res://resources/effects/damage_str_half.tres      — STR * 0.5 damage
-  res://resources/effects/damage_spi_half.tres      — SPI * 0.5 damage
+  res://resources/effects/power_damage.tres         — standard `power * coeff + scale * scaling` hit (shared by most attacks/spells)
+  res://resources/effects/power_damage_pierce_half.tres — same, with 50% armor pierce
 
 Healing:
   res://resources/effects/heal_25_flat.tres         — heal 25 HP
@@ -204,8 +204,8 @@ Spell name and description?
 
 **Group 3 — Effects**
 Effects to apply (comma-separated from the list above, or describe a new one)?
-Examples: "damage_spi_half, poison" or "heal 30 flat" or "buff STR+15 for 2 turns"
-[damage_spi_half]
+Examples: "power_damage, poison" or "heal 30 flat" or "buff STR+15 for 2 turns"
+[power_damage]
 
 **Group 4 — Tome**
 Also create a Tome for this spell? [no]
@@ -227,11 +227,11 @@ Rules:
 [gd_resource type="Resource" script_class="SpellData" format=3]
 
 [ext_resource type="Script" path="res://scripts/spell_data.gd" id="1_script"]
-[ext_resource type="Resource" path="res://resources/effects/damage_spi_half.tres" id="2_effect"]
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/power_damage.tres" id="2_effect"]
 
 [resource]
 script = ExtResource("1_script")
-spell_name = "SPELL NAME"
+display_name = "SPELL NAME"
 description = "DESCRIPTION"
 mana_cost = 5.0
 target_mode = 0
@@ -244,7 +244,7 @@ effects = Array[Resource]([ExtResource("2_effect")])
 
 ```
 [ext_resource type="Script" uid="uid://csghuvkgsslk4" path="res://scripts/status_effect.gd" id="2_seff"]
-[ext_resource type="Resource" path="res://resources/effects/damage_spi_half.tres" id="3_dmg"]
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/power_damage.tres" id="3_dmg"]
 [ext_resource type="Resource" path="res://resources/effects/statuses/poison.tres" id="4_poison"]
 
 [sub_resource type="Resource" id="StatusEffect_poison"]

@@ -24,8 +24,18 @@ var _eval := StatExprEval.new()
 func apply(source: Node, target: Node, crit_mult: float = 1.0, context: Dictionary = {}) -> void:
 	if target == null or not target.has_method("take_damage"):
 		return
-	var dmg := _eval.evaluate(damage_expression, source, context) * crit_mult
-	target.take_damage(dmg, _eval.evaluate(pierce_expression, source, context), false, true, crit_mult > 1.0)
+	target.take_damage(_roll_damage(source, crit_mult, context), _roll_pierce(source, context), false, true, crit_mult > 1.0)
+
+
+## Direct-hit damage roll (crit-scaled). Shared by subclasses that build on the basic hit
+## (ChainDamageEffect, GatedBleedEffect) so the damage formula lives in one place.
+func _roll_damage(source: Node, crit_mult: float, context: Dictionary) -> float:
+	return _eval.evaluate(damage_expression, source, context) * crit_mult
+
+
+## Direct-hit armor-pierce roll (0–1 ratio; Combatant.take_damage clamps it).
+func _roll_pierce(source: Node, context: Dictionary) -> float:
+	return _eval.evaluate(pierce_expression, source, context)
 
 
 ## Tick variant: one scaled hit per turn, multiplied by the status's stack count (poison/bleed/

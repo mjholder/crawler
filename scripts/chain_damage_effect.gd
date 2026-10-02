@@ -1,5 +1,5 @@
 class_name ChainDamageEffect
-extends Effect
+extends DamageEffect
 
 ## Chain damage (Lightning's signature). The primary hit lands on the chosen target, then the
 ## bolt arcs to BOTH immediate array-adjacent enemies in the wave (the flankers) for a fraction
@@ -9,13 +9,10 @@ extends Effect
 ## the pragmatic placeholder until a real battlefield-position system exists. Self-contained:
 ## it reaches the roster through the scene tree (target.get_parent()), needing no combat-context
 ## plumbing. The player still picks the primary target through the normal single-target flow.
-@export var damage_expression: String = "spirit * 0.5"
-## Armor pierce as a 0–1 ratio (share of the hit sent straight to HP). See DamageEffect. "0" = none.
-@export var pierce_expression: String = "0"
+## Inherits `damage_expression` / `pierce_expression` from DamageEffect.
+
 ## Fraction of the primary damage dealt to the chained neighbor.
 @export var chain_multiplier: float = 0.5
-
-var _eval := StatExprEval.new()
 
 
 func apply(source: Node, target: Node, crit_mult: float = 1.0, context: Dictionary = {}) -> void:
@@ -23,8 +20,8 @@ func apply(source: Node, target: Node, crit_mult: float = 1.0, context: Dictiona
 		return
 	# One crit roll governs the whole arc — primary and both flankers share it.
 	var is_crit := crit_mult > 1.0
-	var dmg := _eval.evaluate(damage_expression, source, context) * crit_mult
-	var pierce := _eval.evaluate(pierce_expression, source, context)
+	var dmg := _roll_damage(source, crit_mult, context)
+	var pierce := _roll_pierce(source, context)
 	target.take_damage(dmg, pierce, false, true, is_crit)
 	for neighbor in _find_neighbors(target):
 		neighbor.take_damage(dmg * chain_multiplier, pierce, false, true, is_crit)

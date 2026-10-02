@@ -61,7 +61,8 @@ Statuses: res://resources/effects/statuses/poison.tres (uid://b7kqmoyng5ydc)
 Buffs:    res://resources/effects/buffs/buff_str_20_3t.tres
           res://resources/effects/buffs/buff_def_20_permanent.tres
 Damage:   res://resources/effects/damage_40_flat.tres
-          res://resources/effects/damage_str_half.tres
+          res://resources/effects/power_damage.tres              (standard weapon hit — reuse this)
+          res://resources/effects/power_damage_pierce_half.tres  (same, 50% armor pierce)
 ```
 
 Any effect type (status, buff, damage, heal) can be a proc target. For anything not in the list, see the "Creating new effects" and "Creating a new status" sections below.
@@ -228,27 +229,26 @@ default 1.0 (Godot drops default values). This is the `coeff` in `power * coeff 
 single lever for making an attack hit harder/softer than its weapon's flat power. Don't rewrite the
 damage expression to differentiate attacks — move this number.
 
-### AttackData template (inline damage effect, single enemy)
+### AttackData template (shared damage effect, single enemy)
+
+Every weapon hit uses the same `power * coeff + scale * scaling` expression, so **reference the shared
+`power_damage.tres`** (or `power_damage_pierce_half.tres` for a piercing attack) — don't author an inline
+DamageEffect copy. Differentiate attacks with `power_coefficient`, not a new damage effect. Only write a
+new damage effect (inline sub_resource) when it genuinely differs (custom pierce, flat damage, etc.).
 
 ```
 [gd_resource type="Resource" script_class="AttackData" format=3]
 
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
-[ext_resource type="Script" path="res://scripts/damage_effect.gd" id="2_dmg_script"]
-
-[sub_resource type="Resource" id="DamageEffect_main"]
-script = ExtResource("2_dmg_script")
-damage_expression = "power * coeff + scale * scaling"
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/power_damage.tres" id="2_dmg"]
 
 [resource]
 script = ExtResource("1_script")
-attack_name = "ATTACK NAME"
+display_name = "ATTACK NAME"
 description = "DESCRIPTION"
 target_mode = 0
-effects = Array[Resource]([SubResource("DamageEffect_main")])
+effects = Array[Resource]([ExtResource("2_dmg")])
 ```
-
-To use a standalone effect file instead, replace the script ext_resource + sub_resource with a single Resource ext_resource pointing to the .tres path, then use `ExtResource("id")` in the effects array.
 
 Multiple effects are supported — just add more entries to `effects = Array[Resource]([...])`.
 
@@ -258,13 +258,9 @@ Multiple effects are supported — just add more entries to `effects = Array[Res
 
 ```
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
-[ext_resource type="Script" uid="uid://drp2lj1h0sptk" path="res://scripts/damage_effect.gd" id="2_dmg_script"]
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/power_damage.tres" id="2_dmg"]
 [ext_resource type="Resource" uid="uid://b7kqmoyng5ydc" path="res://resources/effects/statuses/poison.tres" id="3_poison"]
 [ext_resource type="Script" uid="uid://csghuvkgsslk4" path="res://scripts/status_effect.gd" id="4_seff"]
-
-[sub_resource type="Resource" id="DamageEffect_main"]
-script = ExtResource("2_dmg_script")
-damage_expression = "power * coeff + scale * scaling"
 
 [sub_resource type="Resource" id="StatusEffect_poison"]
 script = ExtResource("4_seff")
@@ -272,10 +268,10 @@ status_data = ExtResource("3_poison")
 
 [resource]
 script = ExtResource("1_script")
-attack_name = "ATTACK NAME"
+display_name = "ATTACK NAME"
 description = "DESCRIPTION"
 target_mode = 0
-effects = Array[Resource]([SubResource("DamageEffect_main"), SubResource("StatusEffect_poison")])
+effects = Array[Resource]([ExtResource("2_dmg"), SubResource("StatusEffect_poison")])
 ```
 
 Apply the same `StatusEffect` wrapping in `SpellData.effects` and `ConsumableData.effects` — any `effects: Array[Resource]` field on a use-action resource.

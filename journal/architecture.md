@@ -468,13 +468,9 @@ classDiagram
         +apply_tick() scales by turns_remaining
     }
     class ChainDamageEffect {
-        +String damage_expression
-        +String pierce_expression
         +float chain_multiplier
     }
     class GatedBleedEffect {
-        +String damage_expression
-        +String pierce_expression
         +StatusData status_data
     }
     class BraceEffect {
@@ -620,8 +616,8 @@ classDiagram
     Effect <|-- BuffEffect
     Effect <|-- AttackCoeffBuffEffect
     Effect <|-- StatusEffect
-    Effect <|-- ChainDamageEffect
-    Effect <|-- GatedBleedEffect
+    DamageEffect <|-- ChainDamageEffect
+    DamageEffect <|-- GatedBleedEffect
     Effect <|-- BraceEffect
     DamageEffect <|-- BurstDamageEffect
     StatusEffect o-- StatusData

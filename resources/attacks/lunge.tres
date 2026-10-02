@@ -1,16 +1,11 @@
 [gd_resource type="Resource" script_class="AttackData" format=3]
 
 [ext_resource type="Script" path="res://scripts/attack_data.gd" id="1_script"]
-[ext_resource type="Script" path="res://scripts/damage_effect.gd" id="2_dmg_script"]
-
-[sub_resource type="Resource" id="DamageEffect_main"]
-script = ExtResource("2_dmg_script")
-damage_expression = "power * coeff + scale * scaling"
-pierce_expression = "0.5"
+[ext_resource type="Resource" path="res://resources/effects/power_damage_pierce_half.tres" id="2_dmg"]
 
 [resource]
 script = ExtResource("1_script")
 display_name = "Lunge"
 description = "A precise thrust that slips between armor plates, ignoring much of the foe's defense."
 target_mode = 0
-effects = Array[Resource]([SubResource("DamageEffect_main")])
+effects = Array[Resource]([ExtResource("2_dmg")])

@@ -724,7 +724,7 @@ A castable spell. Spells are learned from tomes and prepared into active slots.
 | `description` | Tooltip text. | Textarea | `"A bolt of arcane force."` |
 | `mana_cost` | Mana consumed on cast. | Float | `5.0` |
 | `target_mode` | Who the spell hits. Same options as `AttackData.TargetMode`. | Enum dropdown | `SINGLE_ENEMY (0)`, `ALL_ENEMIES (1)`, `SELF (2)` |
-| `effects` | Effects applied on cast, in order. | Array of `Effect` refs or inline | `[damage_spi_half.tres]` |
+| `effects` | Effects applied on cast, in order. | Array of `Effect` refs or inline | `[power_damage.tres]` |
 | `icon` | Icon on the spell button. | Asset picker (Texture2D) | |
 | `cast_sfx` | Sound played on cast. | Asset picker (AudioStream) | |
 

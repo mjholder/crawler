@@ -69,13 +69,11 @@ func _append_effect(effect: Resource, eval: StatExprEval, source: Node, context:
 		# count (a Venomous +1 turns a 1-stack poison into 2), matching StatusEffect.apply.
 		var stack_bonus := int(context.get("bonus_stacks", 0))
 		_add_status((effect as StatusEffect).status_data, (effect as StatusEffect).stacks + stack_bonus)
-	elif effect is GatedBleedEffect:
-		_add_damage(effect.damage_expression, eval, source, effect.pierce_expression, context)
-		_add_status(effect.status_data, 1)
-	elif effect is ChainDamageEffect:
-		_add_damage(effect.damage_expression, eval, source, effect.pierce_expression, context)
 	elif effect is DamageEffect:
+		# Covers ChainDamageEffect and GatedBleedEffect too (Burst already returned above).
 		_add_damage(effect.damage_expression, eval, source, effect.pierce_expression, context)
+		if effect is GatedBleedEffect:
+			_add_status(effect.status_data, 1)
 	elif effect is HealEffect:
 		var heal := Line.new()
 		heal.kind = LineKind.HEAL

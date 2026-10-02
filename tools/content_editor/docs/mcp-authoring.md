@@ -52,7 +52,7 @@ Spell referencing a shared effect:
 ```json
 { "spell_name": "Magic Missile", "description": "A bolt of arcane force.",
   "mana_cost": 5, "target_mode": 0,
-  "effects": [ { "__ref": "res://resources/effects/damage_spi_half.tres" } ] }
+  "effects": [ { "__ref": "res://resources/effects/power_damage.tres" } ] }
 ```
 
 Weapon with a stat modifier dict and an inline proc:

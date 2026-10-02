@@ -290,8 +290,12 @@
 			"script": "res://scripts/burst_damage_effect.gd"
 		},
 		"ChainDamageEffect": {
-			"extends": "Effect",
+			"extends": "DamageEffect",
 			"properties": [
+				{
+					"name": "chain_multiplier",
+					"type": "float"
+				},
 				{
 					"name": "damage_expression",
 					"type": "String"
@@ -301,8 +305,8 @@
 					"type": "String"
 				},
 				{
-					"name": "chain_multiplier",
-					"type": "float"
+					"name": "bypass_armor",
+					"type": "bool"
 				},
 				{
 					"name": "_eval",
@@ -826,8 +830,13 @@
 			"script": "res://scripts/floor_slot.gd"
 		},
 		"GatedBleedEffect": {
-			"extends": "Effect",
+			"extends": "DamageEffect",
 			"properties": [
+				{
+					"name": "status_data",
+					"resource_type": "StatusData",
+					"type": "Resource"
+				},
 				{
 					"name": "damage_expression",
 					"type": "String"
@@ -837,9 +846,8 @@
 					"type": "String"
 				},
 				{
-					"name": "status_data",
-					"resource_type": "StatusData",
-					"type": "Resource"
+					"name": "bypass_armor",
+					"type": "bool"
 				},
 				{
 					"name": "_eval",
