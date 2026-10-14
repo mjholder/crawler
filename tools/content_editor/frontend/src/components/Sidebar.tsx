@@ -8,6 +8,10 @@ interface Props {
   selectedPath: string | null;
   onSelectPath: (path: string) => void;
   onOpenGuide: (anchor: string) => void;
+  /** "+" button: launch the creation wizard for a sidebar content type. */
+  onNew: (cls: string, dir: string) => void;
+  /** Bumped by the parent after a create so the file list reloads. */
+  refreshKey: number;
 }
 
 const TOC: Array<{ heading: string; items: Array<{ label: string; anchor: string }> }> = [
@@ -21,6 +25,7 @@ const TOC: Array<{ heading: string; items: Array<{ label: string; anchor: string
       { label: "Dialogue Editor", anchor: "dialogue-editor" },
       { label: "Event Editor", anchor: "event-editor" },
       { label: "Schema Refresh", anchor: "schema-refresh" },
+      { label: "Creation Wizard", anchor: "creation-wizard" },
     ],
   },
   {
@@ -58,7 +63,7 @@ const TOC: Array<{ heading: string; items: Array<{ label: string; anchor: string
   },
 ];
 
-export function Sidebar({ selectedType, onSelectType, selectedPath, onSelectPath, onOpenGuide }: Props) {
+export function Sidebar({ selectedType, onSelectType, selectedPath, onSelectPath, onOpenGuide, onNew, refreshKey }: Props) {
   const [files, setFiles] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -76,45 +81,7 @@ export function Sidebar({ selectedType, onSelectType, selectedPath, onSelectPath
     if (!selectedType) return;
     if (BUILDER_VIEWS.has(selectedType)) return;
     refreshFiles(selectedType);
-  }, [selectedType, refreshFiles]);
-
-  const handleNew = useCallback(async (cls: string, dir: string) => {
-    // Effects section offers multiple concrete types
-    let createCls = cls;
-    if (cls === "DamageEffect") {
-      const pick = window.prompt(
-        "Effect type:\n1 DamageEffect\n2 HealEffect\n3 BuffEffect\n4 StatusEffect\n" +
-          "5 BurstDamageEffect\n6 ChainDamageEffect\n7 GatedBleedEffect\n8 BraceEffect\n\nEnter number:"
-      );
-      const map: Record<string, string> = {
-        "1": "DamageEffect", "2": "HealEffect", "3": "BuffEffect", "4": "StatusEffect",
-        "5": "BurstDamageEffect", "6": "ChainDamageEffect", "7": "GatedBleedEffect", "8": "BraceEffect",
-      };
-      createCls = map[pick?.trim() ?? ""] ?? "DamageEffect";
-    }
-
-    // Riders are a polymorphic family — pick the concrete subclass to create.
-    if (cls === "RiderData") {
-      const pick = window.prompt(
-        "Rider type:\n1 StackBonusRider (+N status stacks — longer DoT)\n2 PotencyRider (+N per-stack tick damage — harder DoT)\n3 InnateSpellRider (grants a spell)\n\nEnter number:"
-      );
-      const map: Record<string, string> = {
-        "1": "StackBonusRider", "2": "PotencyRider", "3": "InnateSpellRider",
-      };
-      createCls = map[pick?.trim() ?? ""] ?? "StackBonusRider";
-    }
-
-    const name = window.prompt(`New ${createCls} filename (no extension):`);
-    if (!name) return;
-    const path = `${dir}${name.replace(/\.tres$/, "")}.tres`;
-    try {
-      await api.newResource(path, createCls);
-      if (selectedType === cls) refreshFiles(cls);
-      onSelectPath(path);
-    } catch (e) {
-      window.alert(`Failed to create: ${e}`);
-    }
-  }, [selectedType, refreshFiles, onSelectPath]);
+  }, [selectedType, refreshFiles, refreshKey]);
 
   return (
     <aside style={styles.aside}>
@@ -139,7 +106,7 @@ export function Sidebar({ selectedType, onSelectType, selectedPath, onSelectPath
                 <button
                   style={styles.newBtn}
                   title={`New ${cls}`}
-                  onClick={(e) => { e.stopPropagation(); handleNew(cls, dir); }}
+                  onClick={(e) => { e.stopPropagation(); onNew(cls, dir); }}
                 >
                   +
                 </button>

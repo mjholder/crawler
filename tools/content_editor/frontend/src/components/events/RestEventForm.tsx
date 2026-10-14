@@ -1,3 +1,5 @@
+import { FieldHelp } from "../FieldHelp.js";
+
 interface Props {
   json: Record<string, unknown>;
   onChange: (json: Record<string, unknown>) => void;
@@ -8,7 +10,7 @@ export function RestEventForm({ json, onChange }: Props) {
 
   return (
     <div>
-      <label style={styles.label}>heal_expression</label>
+      <label style={styles.label}>heal_expression<FieldHelp section="rest-events" field="heal_expression" /></label>
       <textarea
         value={expr}
         rows={3}

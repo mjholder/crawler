@@ -3,7 +3,7 @@ CRAWLER_ROOT := $(shell git -C "$(CE_DIR)" rev-parse --show-toplevel)
 
 GODOT_BIN ?= $(shell which godot 2>/dev/null)
 
-.PHONY: up down mcp schema verify
+.PHONY: up down mcp schema verify guide-check
 
 ## Start the editor (http://localhost:5173)
 up:
@@ -25,7 +25,11 @@ schema:
 	cd "$(CRAWLER_ROOT)" && GODOT_EXECUTABLE="$(GODOT_BIN)" PROJECT_ROOT="$(CRAWLER_ROOT)" \
 	  npm run schema --prefix tools/content_editor
 
-## Round-trip parse+serialise every .tres in resources/ — zero structural diffs required
-verify:
+## Guide coverage check, then round-trip parse+serialise every .tres in resources/ — zero structural diffs required
+verify: guide-check
 	cd "$(CRAWLER_ROOT)" && PROJECT_ROOT="$(CRAWLER_ROOT)" \
 	  npm run verify-tres --workspace=sidecar --prefix tools/content_editor
+
+## Every schema field must have a row in docs/USER_GUIDE.md (drives the field tooltips)
+guide-check:
+	cd "$(CRAWLER_ROOT)" && npm run check-guide --workspace=sidecar --prefix tools/content_editor

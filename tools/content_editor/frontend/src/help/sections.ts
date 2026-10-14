@@ -1,4 +1,5 @@
 import guideRaw from "../../../docs/USER_GUIDE.md?raw";
+import { parseFieldDocs, slugify } from "./fieldDocs.js";
 
 export interface Section {
   anchor: string;
@@ -6,17 +7,6 @@ export interface Section {
   level: number;
   /** The heading line + body content, ready to render. */
   markdown: string;
-}
-
-function slugify(heading: string): string {
-  // Strip explicit {#anchor} markers and return them directly.
-  const explicit = heading.match(/\{#([a-z0-9-]+)\}/);
-  if (explicit) return explicit[1];
-  return heading
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-");
 }
 
 function buildSections(raw: string): Map<string, Section> {
@@ -62,6 +52,7 @@ function buildSections(raw: string): Map<string, Section> {
 // Build once at module load time.
 export const sections: Map<string, Section> = buildSections(guideRaw);
 export const fullGuide: string = guideRaw;
+export const fieldDocIndex = parseFieldDocs(guideRaw);
 
 export function getSection(anchor: string): Section | undefined {
   return sections.get(anchor);

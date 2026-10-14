@@ -81,8 +81,9 @@ app.get<{ Querystring: { type: string } }>(
 // POST /resource/new?path=res://...&class=WeaponData
 // Creates a blank resource at the given path from the class's script.
 // Errors if the file already exists.
-app.post<{ Querystring: { path: string; class: string } }>(
+app.post<{ Querystring: { path: string; class: string }; Body: Record<string, unknown> | undefined }>(
   "/resource/new",
+  { schema: { body: {} } }, // optional body: initial field values (creation wizard)
   async (req, reply) => {
     const { path, class: cls } = req.query;
     if (!path || !cls) return reply.code(400).send({ error: "path and class required" });
@@ -98,7 +99,12 @@ app.post<{ Querystring: { path: string; class: string } }>(
     }
 
     // Minimal JSON — io_write.gd will create from _godot_meta.script
+    // Optional body supplies initial field values so a wizard-built resource
+    // lands on disk in a single write (no blank file left behind on failure).
+    const fields = req.body && typeof req.body === "object" ? { ...req.body } : {};
+    delete (fields as Record<string, unknown>)._godot_meta;
     const minimal = {
+      ...fields,
       _godot_meta: { class: cls, script: classDesc.script, inline: false, path },
     };
 
@@ -112,6 +118,14 @@ app.post<{ Querystring: { path: string; class: string } }>(
     }
   }
 );
+
+// GET /exists?path=res://... — lets the creation wizard flag filename clashes
+// before the final write.
+app.get<{ Querystring: { path: string } }>("/exists", async (req, reply) => {
+  const { path } = req.query;
+  if (!path) return reply.code(400).send({ error: "path required" });
+  return { exists: existsSync(join(PROJECT_ROOT, path.replace("res://", ""))) };
+});
 
 // --- Resource CRUD ----------------------------------------------------------
 

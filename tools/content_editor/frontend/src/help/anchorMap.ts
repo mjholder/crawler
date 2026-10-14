@@ -9,7 +9,6 @@ const CLASS_TO_ANCHOR: Record<string, string> = {
   StatusEffect: "effects",
   BurstDamageEffect: "effects",
   ChainDamageEffect: "effects",
-  GatedBleedEffect: "effects",
   BraceEffect: "effects",
   Effect: "effects",
   ConditionalModifier: "conditionalmodifier",

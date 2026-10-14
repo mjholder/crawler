@@ -829,33 +829,6 @@
 			],
 			"script": "res://scripts/floor_slot.gd"
 		},
-		"GatedBleedEffect": {
-			"extends": "DamageEffect",
-			"properties": [
-				{
-					"name": "status_data",
-					"resource_type": "StatusData",
-					"type": "Resource"
-				},
-				{
-					"name": "damage_expression",
-					"type": "String"
-				},
-				{
-					"name": "pierce_expression",
-					"type": "String"
-				},
-				{
-					"name": "bypass_armor",
-					"type": "bool"
-				},
-				{
-					"name": "_eval",
-					"type": "Object"
-				}
-			],
-			"script": "res://scripts/gated_bleed_effect.gd"
-		},
 		"HealEffect": {
 			"extends": "Effect",
 			"properties": [
@@ -1365,6 +1338,10 @@
 				{
 					"name": "stacks",
 					"type": "int"
+				},
+				{
+					"name": "requires_hp_loss",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/status_effect.gd"

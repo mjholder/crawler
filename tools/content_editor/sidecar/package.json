@@ -7,7 +7,8 @@
     "start": "tsx src/server.ts",
     "mcp": "tsx src/mcp.ts",
     "schema": "tsx src/export-schema.ts",
-    "verify-tres": "tsx scripts/roundtrip.ts"
+    "verify-tres": "tsx scripts/roundtrip.ts",
+    "check-guide": "tsx scripts/check-guide.ts"
   },
   "dependencies": {
     "fastify": "^5.2.0",

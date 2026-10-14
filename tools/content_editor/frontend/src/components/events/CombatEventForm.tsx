@@ -1,4 +1,8 @@
 import { PathPicker } from "./PathPicker.js";
+import { FieldHelp } from "../FieldHelp.js";
+
+// Guide section holding this form's field rows (tooltips).
+const HELP = "combat-and-boss-events";
 
 interface Enemy { scene: string; count: number }
 interface Wave { enemies: Enemy[]; on_clear_trigger?: string }
@@ -78,11 +82,11 @@ export function CombatEventForm({ json, onChange, isBoss, dialoguePaths, scenePa
       {/* Rewards */}
       <SectionHeader>Rewards</SectionHeader>
       <div style={styles.row}>
-        <label style={styles.label}>experience</label>
+        <label style={styles.label}>experience<FieldHelp section={HELP} field="experience" /></label>
         <input type="number" step="1" value={rewards.experience ?? 0} onChange={(e) => setRewards({ ...rewards, experience: parseInt(e.target.value, 10) || 0 })} style={{ ...styles.numInput }} />
       </div>
       <div style={styles.row}>
-        <label style={styles.label}>gold</label>
+        <label style={styles.label}>gold<FieldHelp section={HELP} field="gold" /></label>
         <input type="number" step="1" value={rewards.gold ?? 0} onChange={(e) => setRewards({ ...rewards, gold: parseInt(e.target.value, 10) || 0 })} style={{ ...styles.numInput }} />
       </div>
     </div>
@@ -151,7 +155,7 @@ function WaveCard({ index, wave, scenePaths, isBoss, onChange, onRemove, onNavig
       {/* on_clear_trigger (for boss waves that fire dialogue mid-combat) */}
       {isBoss && (
         <div style={styles.triggerRow}>
-          <label style={styles.triggerLabel}>on_clear_trigger</label>
+          <label style={styles.triggerLabel}>on_clear_trigger<FieldHelp section={HELP} field="on_clear_trigger" /></label>
           <select
             style={styles.triggerSelect}
             value={wave.on_clear_trigger ?? ""}
@@ -175,7 +179,7 @@ function TriggerRow({ label, value, options, onChange, onNavigate }: {
 }) {
   return (
     <div style={styles.row}>
-      <label style={styles.label}>{label}</label>
+      <label style={styles.label}>{label}<FieldHelp section={HELP} field={label} /></label>
       <div style={{ flex: 1 }}>
         <PathPicker value={value} options={options} onChange={onChange} onNavigate={onNavigate} />
       </div>

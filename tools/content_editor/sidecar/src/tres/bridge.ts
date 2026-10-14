@@ -206,6 +206,14 @@ export function applyEnvelope(
     }
   }
 
+  // Inline sub-resources created above live only in this function's subById
+  // map; append them (map insertion order = dependencies first) so they are
+  // actually emitted as [sub_resource] blocks.
+  const knownIds = new Set(newSubResources.map((s) => s.id));
+  for (const [id, sub] of subById) {
+    if (!knownIds.has(id)) newSubResources.push(sub);
+  }
+
   return {
     ...ast,
     extResources: newExtResources,
@@ -307,6 +315,19 @@ function jsonRefToTres(
   return { kind: "extref", id: ext.id };
 }
 
+// Godot declares ext_resource types by what the file loads as; custom .tres
+// resources are plain "Resource".
+function extTypeForPath(path: string): string {
+  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
+  if (ext === "gd") return "Script";
+  if (ext === "tscn" || ext === "scn") return "PackedScene";
+  if (["png", "jpg", "jpeg", "webp", "svg"].includes(ext)) return "Texture2D";
+  if (["wav", "ogg", "mp3"].includes(ext)) return "AudioStream";
+  return "Resource";
+}
+
+let inlineCounter = 0;
+
 function findOrAddExtResource(
   path: string,
   uid: string | undefined,
@@ -319,9 +340,12 @@ function findOrAddExtResource(
     (uid ? extByUid.get(uid) : undefined) ?? extByPath.get(path);
   if (existing) return existing;
 
-  // Create a new ext_resource declaration
-  const id = `${extResources.length + 1}_new`;
-  const newExt: ExtResource = { id, type: "Resource", path, uid };
+  // Create a new ext_resource declaration with an id not already in use
+  const taken = new Set(extResources.map((e) => e.id));
+  let n = extResources.length + 1;
+  while (taken.has(`${n}_new`)) n++;
+  const id = `${n}_new`;
+  const newExt: ExtResource = { id, type: extTypeForPath(path), path, uid };
   extResources.push(newExt);
   if (path) extByPath.set(path, newExt);
   if (uid) extByUid.set(uid, newExt);
@@ -353,15 +377,17 @@ function jsonInlineToTres(
   }
 
   // Create a new sub_resource
-  const newId = `Inline_${Date.now()}`;
+  const newId = `Inline_${Date.now()}_${++inlineCounter}`;
   const scriptExt = findOrAddExtResource(scriptPath, undefined, extResources, extByPath, extByUid);
   const newSub: SubResource = {
     type: "Resource",
     id: newId,
     props: { script: { kind: "extref", id: scriptExt.id } },
   };
-  subById.set(newId, newSub);
   applyPropsToSubResource(newSub, obj, extResources, subById, extByPath, extByUid, uidToPath);
+  // Register after props so nested inline children are ordered before this
+  // parent — Godot requires a sub_resource to be declared before it's used.
+  subById.set(newId, newSub);
   // The caller needs to add newSub to ast.subResources — but we're mutating in place
   // via the subById map which was created from newSubResources.
   // We need to also push to the original array.

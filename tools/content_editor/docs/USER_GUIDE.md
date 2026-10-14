@@ -3,6 +3,12 @@
 A single-page reference for every screen and resource type in the editor.
 Each section has an anchor so you can deep-link directly to it (e.g. `USER_GUIDE.md#dialogue-editor`).
 
+**Field tooltips come from this file.** Every resource field's `?` tooltip in the editor is the
+"In-game meaning" cell of its row in Part 2, and clicking the `?` opens this guide at that row.
+Inside the editor you can also link to a single field with `#<section>/<field>` — e.g.
+[`price`](#equipmentdata/price). When you add or rename an exported field, add or rename its row
+here; `make guide-check` fails on any field without one.
+
 ---
 
 ## Table of Contents
@@ -19,13 +25,17 @@ Each section has an anchor so you can deep-link directly to it (e.g. `USER_GUIDE
    - [Rest Events](#rest-events)
    - [Dialogue Events](#dialogue-events)
 7. [Schema Refresh](#schema-refresh)
+8. [Creation Wizard](#creation-wizard)
 
 **Part 2 — Resource Reference**
 - [WeaponData](#weapondata)
 - [EquipmentData (Armor / Rings)](#equipmentdata)
+- [ActionData (shared by attacks and spells)](#actiondata)
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
-- [Effects: Damage, Heal, Buff, Status](#effects)
+- [TagData](#tagdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider](#riderdata)
+- [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
 - [StatusData](#statusdata)
@@ -33,6 +43,10 @@ Each section has an anchor so you can deep-link directly to it (e.g. `USER_GUIDE
 - [PlayerClassData](#playerclassdata)
 - [ShopData](#shopdata)
 - [BlessingData](#blessingdata)
+- [BackgroundData](#backgrounddata)
+- [PatronSaintData](#patronsaintdata)
+- [EnemyMoveData](#enemymovedata)
+- [EnemyPatternData](#enemypatterndata)
 - [SpellData](#spelldata)
 - [TomeData](#tomedata)
 - [DialogueData](#dialoguedata)
@@ -60,14 +74,14 @@ of all `.tres` files of that type in the main panel. Clicking a file name opens
 it for editing.
 
 **Creating a new resource** — click the `+` button to the right of any
-category name. The editor prompts for a filename (no extension needed). The
-file is immediately created and opened.
+category name to open the [Creation Wizard](#creation-wizard). It walks you
+through the resource step by step and only writes the file when you click
+**Create**. The new file then opens in Form view.
 
-**Effects subclass picker** — the Effects row uses `DamageEffect` as the
-default new-file class. When you click `+`, a small prompt asks which concrete
-type to create: `DamageEffect`, `HealEffect`, `BuffEffect`, or `StatusEffect`.
-Pick the right one before confirming — the class baked into the `.tres` cannot
-be changed after creation without deleting and recreating the file.
+**Polymorphic categories** — Effects and Riders begin with a **Type** step
+where you pick the concrete class (e.g. `HealEffect`, `PotencyRider`). The
+class baked into the `.tres` can't be changed after creation, so the wizard
+asks first and then shows only that class's fields.
 
 **Custom-view categories** — Dialogues and all five event types (Combat, Boss,
 Dialogue, Skill Check, Rest) open a specialized editor instead of the generic
@@ -99,8 +113,8 @@ first (e.g. a `WeaponData` form shows `EquipmentData` fields before
 | Monospace text input | `StringName` fields |
 | Dropdown | `enum` fields — shows name + integer value |
 | Stat-dict editor | `Dictionary` keyed by `Enums.Stat` — shows stat-name dropdowns paired with number inputs; use `+ Add stat` to add a row |
-| Array editor | `Array[Resource]` or `Array[StringName]` — indexed rows with `×` to remove, `+ Add` at the bottom; if the element type has subclasses a prompt asks which one |
-| Resource picker (dropdown) | `Resource` field pointing to a `.tres` — lists all files of the matching class; `→` navigates into the selected file |
+| Array editor | `Array[Resource]` or `Array[StringName]` — indexed rows with `×` to remove, `+ Add` at the bottom; `+ New…` creates a new element with the [Creation Wizard](#creation-wizard) and appends it |
+| Resource picker (dropdown) | `Resource` field pointing to a `.tres` — lists all files of the matching class; `→` navigates into the selected file; `+ new` creates one with the [Creation Wizard](#creation-wizard) and selects it |
 | Asset picker (dropdown) | `Resource` field pointing to `Texture2D`, `AudioStream`, `SpriteFrames`, or `PackedScene` — lists files under `assets/` or `scenes/` |
 | `inline` button | Appears on resource pickers — embeds the resource directly into this file instead of linking it externally; shows `[inline: ClassName]` with a `link instead` button to revert |
 | Raw JSON textarea | Any other type — fallback for complex fields not covered above |
@@ -256,6 +270,11 @@ the linked dialogue.
 
 **Rewards** — XP and gold given to the player on event completion.
 
+| Field | What it controls |
+|---|---|
+| `experience` | XP granted when the event completes. |
+| `gold` | Gold granted when the event completes (scaled by the background's `gold_reward_multiplier`). |
+
 **Example — a two-wave combat encounter:**
 - Wave 1: `res://scenes/skeleton.tscn` × 2
 - Wave 2: `res://scenes/skeleton.tscn` × 1, `res://scenes/skeleton_lord.tscn` × 1
@@ -281,10 +300,10 @@ outcome (success / failure) triggers different dialogue and rewards.
 | `label` | The prompt shown to the player in the UI, e.g. `"Sneak past the guard"`. |
 | `stat` | Which stat is displayed to the player: STRENGTH, DEFENSE, CONSTITUTION, AGILITY, SPIRIT, LUCK. |
 | `threshold_expression` | GDScript expression for the DC (difficulty class). Defaults to the selected stat's value when left blank. See below. |
-| `on_success dialogue` | Path to a `.tres` DialogueData played on success (optional). |
-| `on_failure dialogue` | Path to a `.tres` DialogueData played on failure (optional). |
-| `rewards_on_success` | XP and gold granted on success. |
-| `rewards_on_failure` | XP and gold granted on failure (can be 0 / empty). |
+| `on_success` | Path to a `.tres` DialogueData played on success (optional). |
+| `on_failure` | Path to a `.tres` DialogueData played on failure (optional). |
+| `rewards_on_success` | XP and gold granted when the check succeeds. |
+| `rewards_on_failure` | XP and gold granted when the check fails (can be 0). |
 
 **threshold_expression** is evaluated against the player's stats at roll time.
 The roll is `d100 <= threshold` — higher threshold means a wider pass window
@@ -363,6 +382,42 @@ field list.
 
 ---
 
+### Creation Wizard {#creation-wizard}
+
+Opened by a sidebar `+`, or by `+ new` / `+ New…` on any resource picker.
+
+- **Steps** — the rail on the left lists the steps. Choices made early decide
+  which later steps appear. For example, a two-handed weapon gets a *Locked
+  offhand* step and never asks about hand restriction, and an `Either`-hand
+  weapon gets an *Offhand moveset* step. Fields marked `*` are required:
+  **Next** stays disabled until they're filled and any cross-field rule passes.
+  The reason is shown next to the button.
+- **File** — the filename is derived from the name field (e.g. `item_name` →
+  `war_hammer`) until you edit it. The directory defaults to the category's
+  folder. A name that's already taken is flagged before you can continue.
+- **Review** — every value, grouped by step, with skipped optional fields
+  dimmed and lint warnings at the top. Click `edit` to jump back to a step.
+- **What gets written** — only fields on steps that are still active, so a
+  value set on a branch you later backed out of never reaches disk. Untouched
+  GDScript defaults are left out, the same way Godot omits them.
+- **Nested creation** — `+ new` inside a wizard opens a child wizard for that
+  field (breadcrumb: `New WeaponData › New AttackChain › New AttackData`).
+  Finishing the child creates its file and wires it into the parent field.
+  Cancelling it writes nothing. `ProcDef`, `ConditionalModifier`, `FloorSlot`
+  and `WeightedEntry` skip the File step and are embedded inline. Files made
+  by child wizards stay on disk if you later cancel the parent; the editor
+  warns you first.
+- **From Form view** — `+ new` opens the wizard in a modal. The result goes
+  into the field, and the form still needs **Save**.
+
+Hand-authored step sets cover Weapons, Armor & Rings, Effects, Riders,
+Attacks, Attack Chains, Blessings, Backgrounds, Patron Saints and Classes.
+Every other type gets a generated wizard (Identity → Basics → References →
+Advanced). Events and Dialogues only ask for a name; their JSON is created
+when the editor first opens them.
+
+---
+
 ## Part 2 — Resource Reference
 
 ---
@@ -378,7 +433,12 @@ it in combat.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `attacks` | The list of moves this weapon gives the player. Each entry is an `AttackChain` (see [AttackChain](#attackchain)); the hand fights with whichever tier the item has been trained to. They are presented as action buttons on the player's turn. | Array of `AttackChain` refs | `[chains/slash.tres, chains/cleave.tres, chains/brace.tres]` |
+| `power` | The weapon's flat damage number. Shared attack effects read it as `power` (e.g. `power * coeff + scale * scaling`), so changing it re-tunes every attack on this weapon at once. Smithing raises this. | Float | `10.0` |
+| `scaling` | How strongly damage grows with `scaling_stat`. Read as `scaling` in expressions; the stat's value is `scale`. Rarity raises this. | Float | `0.5` |
+| `scaling_stat` | The one stat this weapon scales off. Its value becomes the `scale` expression variable, so a STR axe and an AGI dagger can share the same damage effect. | Enum dropdown (Enums.Stat) | `Strength (0)`, `Agility (3)` |
+| `hand_restriction` | Which hand(s) the weapon can be equipped into. `Either` lets the player pick at equip time; `Offhand Only` forces the offhand. | Enum dropdown | `Mainhand Only (0)`, `Offhand Only (1)`, `Either (2)` |
+| `locked_offhand_attacks` | Two-handers only: actions given to the offhand this weapon locks while it sits in the mainhand (e.g. a self-buff). Empty = the offhand is idle. Shown only when `is_two_handed` is on. | Array of `AttackChain` refs | `[chains/brace.tres]` |
+| `as_offhand_attacks` | This weapon's moveset when it is itself equipped in the offhand. Empty = use its normal `attacks`. Shown only when `hand_restriction` is `Either`. | Array of `AttackChain` refs | |
 | `innate_spells` | Spells automatically known (and castable) while this weapon is equipped. | Array of `SpellData` refs | `[]` |
 | `is_two_handed` | If true, equipping this weapon occupies the off-hand slot as well. | Checkbox | `false` |
 | `attack_sfx` | Sound played on attack. | Asset picker (AudioStream) | |
@@ -411,6 +471,11 @@ pieces all extend this.
 | `slot` | Which equipment slot this item occupies. | Enum dropdown (Enums.Slot) | `WEAPON (0)`, `HEAD (5)`, `OFFHAND (6)` |
 | `is_ring` | Set true for rings; they go into the ring slots rather than body slots. | Checkbox | `false` |
 | `price` | Base price in the shop. Modified by the shop's `buy_price_multiplier`. | Number | `80` |
+| `base_rarity` | Rarity a fresh copy of this item starts at — sets its `scaling` tier. Pick it for the scaling you want; baked riders apply at any rarity. | Enum dropdown (Enums.Rarity) | `Common (0)` … `Legendary (4)` |
+| `default_tags` | Tags baked onto every fresh copy (for fixed/named magic items). They behave exactly like rolled tags. See [TagData](#tagdata). | Array of `TagData` refs | |
+| `default_riders` | Riders baked onto every fresh copy. They always apply, whatever the item's rarity. See [RiderData](#riderdata). | Array of `RiderData` refs | |
+| `attacks` | The actions this item gives the hand holding it (mainhand = Weapon slot, offhand = Offhand slot), shown as action buttons on the player's turn. Each entry is an [AttackChain](#attackchain); the hand fights with whichever tier this item has been trained to. | Array of `AttackChain` refs | `[chains/slash.tres, chains/cleave.tres]` |
+| `grants_casting` | Makes this item a spellcasting focus: its hand can cast the player's prepared spells. With no focus in either hand the player can't cast at all. | Checkbox | `false` |
 | `on_equip_effects` | Effects that fire once when the item is equipped (e.g. a one-time buff on pickup). | Array of `Effect` refs | |
 | `on_unequip_effects` | Effects that fire once when the item is removed. | Array of `Effect` refs | |
 | `proc_effects` | Conditional procs that fire during combat while this item is equipped. See [ProcDef](#procdef). | Array of `ProcDef` refs or inline | |
@@ -434,27 +499,40 @@ pieces all extend this.
 
 ---
 
-### AttackData
+### ActionData
 
-A single move on a weapon's action list. Defines what happens when the player
-uses it (via its `effects` list) and how it looks/sounds.
+The shared base of everything the player can *do* on a turn: [AttackData](#attackdata)
+and [SpellData](#spelldata) both extend it, so these fields appear on both forms.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `attack_name` | Display name on the action button. | Text | `"Slash"` |
-| `description` | Tooltip text. | Textarea | `"A sweeping blow."` |
-| `target_mode` | Who the attack hits. | Enum dropdown | `SINGLE_ENEMY (0)`, `ALL_ENEMIES (1)`, `SELF (2)` |
-| `effects` | Ordered list of effects that are applied when this attack lands. | Array of `Effect` refs | `[chop_damage.tres]` |
+| `display_name` | Name shown on the action button. | Text | `"Slash"`, `"Magic Missile"` |
+| `description` | Tooltip text for the action. | Textarea | `"A sweeping blow."` |
+| `target_mode` | Who the action hits. | Enum dropdown | `SINGLE_ENEMY (0)`, `ALL_ENEMIES (1)`, `SELF (2)` |
+| `cooldown` | Player turns before the action can be used again. `0` = usable every turn. | Integer | `0`, `2` |
+| `effects` | Ordered list of effects applied when the action lands. | Array of `Effect` refs or inline | `[power_damage.tres]` |
 | `icon` | Icon shown on the action button. | Asset picker (Texture2D) | |
 | `sound` | Sound played on use. | Asset picker (AudioStream) | |
 
+---
+
+### AttackData
+
+A single move on a weapon's action list. Extends [ActionData](#actiondata) (name, target,
+cooldown, effects, icon, sound) and adds the per-attack damage knobs:
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `power_coefficient` | Multiplier on the weapon's `power` for this move (the `coeff` expression variable). `1.0` = the weapon's power as-is; a heavy swing might use `1.5`, a jab `0.6`. Damage buffs raise it at runtime. | Float | `1.0` |
+| `upgrade_scale` | Power this attack gains per smith level. Lower it for multi-hit attacks so their smithing bonus doesn't compound. | Float | `2.0` |
+
 **Example — Slash:**
-- `attack_name`: `"Slash"`
+- `display_name`: `"Slash"`
 - `target_mode`: `SINGLE_ENEMY`
 - `effects`: `[slash_damage.tres]`
 
 **Example — Cleave:**
-- `attack_name`: `"Cleave"`
+- `display_name`: `"Cleave"`
 - `target_mode`: `ALL_ENEMIES`
 - `effects`: `[chop_damage.tres]`
 
@@ -475,16 +553,74 @@ slot. An empty row's **+ new tier** button creates `<chain>_<rarity>.tres` seede
 nearest filled tier below it (same target mode, cooldown, effects) and wires it into the slot —
 then edit the new attack and **Save** the chain.
 
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `common` | The attack at Common rarity — the version every weapon starts with. Always fill this. | Resource picker (`AttackData`) | `slash.tres` |
+| `uncommon` | The attack after training to Uncommon. Empty = training skips this tier. | Resource picker (`AttackData`) | `slash_uncommon.tres` |
+| `rare` | The attack after training to Rare. Empty = training skips this tier. | Resource picker (`AttackData`) | |
+| `epic` | The attack after training to Epic. Empty = training skips this tier. | Resource picker (`AttackData`) | |
+| `legendary` | The attack after training to Legendary. Empty = training skips this tier. | Resource picker (`AttackData`) | |
+
 **Example — Slash (`chains/slash.tres`):**
 - `common`: `slash.tres` ("Slash")
 - `uncommon`: `slash_uncommon.tres` ("Rending Slash")
 
 ---
 
+### TagData
+
+A rolled bonus composed onto an item (Rare tier and above), or baked onto a named item via
+`default_tags`. Uses the same vocabulary as equipment, plus the two weapon-damage axes. Tags are
+the only thing that may move **both** `power` and `scaling`.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `tag_name` | The tag's name. | Text | `"Fine Balance"` |
+| `description` | Tooltip text explaining the tag. | Textarea | |
+| `power_delta` | Added to the weapon's `power` (flat damage). | Float | `2.0` |
+| `scaling_delta` | Added to the weapon's `scaling` (how much the scaling stat counts). | Float | `0.5` |
+| `stat_modifiers` | Flat stat bonuses added on top of the item's own. | Stat-dict editor | `LUCK +5` |
+| `proc_effects` | Extra procs appended to the item's own. See [ProcDef](#procdef). | Array of `ProcDef` refs or inline | |
+| `conditional_modifiers` | Extra conditional bonuses appended to the item's own. See [ConditionalModifier](#conditionalmodifier). | Array of `ConditionalModifier` refs or inline | |
+
+---
+
+### RiderData
+
+A rider grants an item a discrete *capability* rather than bigger numbers — something a smithed
+Common can never match. Riders are a family like Effects: create one of the concrete types below.
+Every rider has these base fields:
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `rider_name` | The rider's name, used in messages such as "Gained rider: …" on ascension. | Text | `"Serrated"` |
+| `description` | Tooltip text explaining the rider. | Textarea | |
+| `rarity` | Which rarity's loot pool this rider is drawn from. Pool metadata only — once on an item, a rider always applies. Never Common; Rare is the usual floor. | Enum dropdown (Enums.Rarity) | `Rare (2)` |
+
+#### StackBonusRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `bonus_stacks` | Extra stacks added to every stacking status (poison, bleed, burn) this item's attacks apply. Added before a crit doubles the stacks. | Integer | `1` |
+
+#### PotencyRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `potency_bonus` | Flat extra damage per stack on each tick of the stacking statuses this item applies — harder ticks, same duration. Not doubled by crits. | Integer | `1` |
+
+#### InnateSpellRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `spell` | A spell castable from the hand holding this item without using a prep slot. | Resource picker (`SpellData`) | `magic_missile.tres` |
+
+---
+
 ### Effects
 
-Effects are the atomic units of game mechanics. Four concrete types exist;
-all are created via the **Effects** sidebar row.
+Effects are the atomic units of game mechanics. All concrete types below are
+created via the **Effects** sidebar row.
 
 #### DamageEffect
 
@@ -494,9 +630,11 @@ Deals damage to the target equal to the result of `damage_expression`.
 |---|---|---|---|
 | `damage_expression` | Expression evaluated against the **source** (attacker) stats. | Text | `"strength * 0.5"`, `"20 + (strength / 2)"`, `"15"` |
 | `pierce_expression` | Armor pierce as a **0–1 ratio**: that share of the hit is sent straight to HP, bypassing the armor buffer; the rest hits armor normally. `"0"` = none. | Text | `"0.5"`, `"0.25"`, `"1"` |
+| `bypass_armor` | Only for damage-over-time ticks (when used as a status's `on_tick`): ticks go straight to HP, ignoring armor. Direct hits still respect armor. | Checkbox | `true` for poison/bleed |
 
 Available variables: `strength`, `defense`, `constitution`, `agility`,
-`spirit`, `luck`, `max_health`, `health`.
+`spirit`, `luck`, `max_health`, `health`, plus the weapon-anatomy terms
+`power`, `coeff`, `scale` and `scaling` (see [WeaponData](#weapondata)).
 
 Pierce is authored in quarters — `0.5` is the default for a piercing attack,
 `1.0` ignores armor entirely. It is a strict upgrade (it can never *lower* total
@@ -510,6 +648,22 @@ armor sends 10 straight to HP and lands another 5 in overflow (15 total).
 | `"20 + (strength / 2)"` | 20 flat + half Strength |
 | `"15"` | Always 15 |
 | `"strength + agility * 0.3"` | STR + 30% AGI |
+
+#### BurstDamageEffect
+
+Fire's signature damage-over-time, used as a status's `on_tick`. Damage scales with the
+status's remaining duration, so a 3-turn burn hits 3 → 2 → 1. Has all
+[DamageEffect](#damageeffect) fields; `damage_expression` is the amount **per remaining turn**
+(`"1"` for a clean 3/2/1 curve).
+
+#### ChainDamageEffect
+
+Lightning's signature. Hits the chosen target, then arcs to both neighbouring enemies in the wave
+for a fraction of the damage. Has all [DamageEffect](#damageeffect) fields plus:
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `chain_multiplier` | Share of the primary hit's damage dealt to each neighbour. | Float | `0.5` |
 
 #### HealEffect
 
@@ -530,9 +684,31 @@ is needed.
 | `stat` | Which stat is buffed. | Enum dropdown (Enums.Stat) | `STRENGTH (0)`, `DEFENSE (1)` |
 | `amount_expression` | Flat amount added to the stat. Evaluated against the target. | Text | `"20"`, `"spirit * 0.5"` |
 | `duration` | Number of turns the buff lasts. | Integer | `3` |
+| `icon` | Icon shown in the status strip. Empty = the shared regen icon. | Asset picker (Texture2D) | |
 
 The buff stacks with the REFRESH policy: applying the same buff again resets
 the duration.
+
+#### PowerBuffEffect
+
+Buffs the target's outgoing damage for a number of turns — the "buff my damage" lever. Put it on
+a `SELF` action to self-buff.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `mode` | Which part of the damage formula is buffed. `POWER_ADD`: flat bonus power ("+5 Power"). `COEFF_ADD`: a share of the weapon's power (`0.3` = +30%). `COEFF_MULT`: multiplies the coefficient (`1.3` = ×1.3). | Enum dropdown | `POWER_ADD (0)`, `COEFF_ADD (1)`, `COEFF_MULT (2)` |
+| `amount_expression` | Size of the buff, read according to `mode`. Evaluated against the target. | Text | `"5"`, `"0.3"`, `"1.3"` |
+| `duration` | Number of turns the buff lasts. | Integer | `3` |
+| `icon` | Icon shown in the status strip. Empty = the shared regen icon. | Asset picker (Texture2D) | |
+
+#### BraceEffect
+
+Brace's signature: a one-round armor bump added straight onto the current armor buffer. It wears
+off at the next round's armor refresh. Author on a `SELF` attack.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `amount_expression` | Flat armor added for this round. Evaluated against the bracing combatant. | Text | `"defense * 0.5"` |
 
 #### StatusEffect
 
@@ -543,6 +719,8 @@ Poison, Stun, Bleed).
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `status_data` | The `StatusData` resource to apply. | Resource picker or inline | `res://resources/effects/statuses/poison.tres` |
+| `stacks` | How many stacks this application grants. A crit doubles it. | Integer | `1`, `3` |
+| `requires_hp_loss` | Bleed's signature: the status only lands if the hit it rides on actually reduced HP (a fully armor-absorbed hit doesn't apply it). Only matters inside an action's `effects` list. | Checkbox | `false` |
 
 ---
 
@@ -596,16 +774,26 @@ to a combatant.
 | `icon` | Icon shown in the status bar. | Asset picker (Texture2D) | |
 | `duration` | How many turns the status lasts. | Integer | `3` |
 | `stat_modifiers` | Flat stat changes active while this status is held. | Stat-dict editor | `DEFENSE -20` |
+| `power_add` | Flat bonus power added to the holder's attacks while active. `0` = none. | Float | `5.0` |
+| `coefficient_add` | Added to the holder's attack coefficient while active (`0.3` = +30% of weapon power). `0` = none. | Float | `0.3` |
+| `coefficient_mult` | Multiplies the holder's attack coefficient while active. `1.0` = none. | Float | `1.3` |
 | `prevents_action` | If true, the combatant cannot act on their turn while this status is active (stun). | Checkbox | `false` |
 | `on_apply` | Effect that fires once when this status is first applied. | Resource (inline or ref) | |
 | `on_tick` | Effect that fires at the start of each of the holder's turns while active (e.g. poison damage). | Resource (inline or ref) | `[inline DamageEffect: "3"]` |
 | `on_expire` | Effect that fires once when the status runs out. | Resource (inline or ref) | |
-| `stack_policy` | What happens when the same tag is applied again. | Enum dropdown | `REFRESH (0)` — resets timer; `STACK (1)` — adds a new instance; `MAX_DURATION (2)` — extends to the maximum of current and new duration |
+| `stack_decays` | Poison-style: each tick uses up one stack and the status ends at 0 stacks, so stacks = turns left. Off = `duration` sets the lifetime and stacks only scale strength. | Checkbox | `true` for poison |
+| `burst_on_turn_start` | Fire-style: the whole stack pool goes off at once at the start of the holder's turn (`on_tick` fires for stacks, stacks−1 … 1), then the status is removed. | Checkbox | `false` |
+| `persistence` | `COMBAT` statuses clear when the fight ends; `PERSISTENT` ones (from gear or backgrounds) last the whole run. | Enum dropdown | `COMBAT (0)`, `PERSISTENT (1)` |
+| `suppresses_armor_refresh` | Shatter: while held, the holder's armor doesn't refill at the start of the round. | Checkbox | `false` |
+| `incoming_attack_multiplier` | Multiplies attack damage the holder takes (damage-over-time ticks are unaffected). `1.5` = vulnerable, `0.5` = warded. | Float | `1.0` |
+| `subscriptions` | Game signal → Effect bindings active only while the status is held (e.g. retaliate on `player_damaged`). Per-turn effects belong in `on_tick` instead. | Subscriptions editor | `{ "player_damaged": <DamageEffect> }` |
 
-**Example — Poison (3 damage per turn, 3 turns, refreshes):**
-- `tag`: `&"poison"`, `display_name`: `"Poison"`, `duration`: `3`
-- `on_tick`: inline `DamageEffect` with `damage_expression: "3"`
-- `stack_policy`: `REFRESH`
+Re-applying a status always adds to one instance's stacks; a crit doubles the stacks granted.
+
+**Example — Poison (decaying stacks):**
+- `tag`: `&"poison"`, `display_name`: `"Poison"`
+- `on_tick`: inline `DamageEffect` with `damage_expression: "3"`, `bypass_armor: true`
+- `stack_decays`: `true`
 
 ---
 
@@ -620,6 +808,7 @@ All `EquipmentData` fields apply. Additional fields:
 | `target_mode` | Who the item affects when used. | Enum dropdown | `SELF (0)`, `ALL_ENEMIES (1)` |
 | `effects` | Effects applied on use, in order. | Array of `Effect` refs or inline | `[heal_25_flat.tres]` |
 | `use_sfx` | Sound played on use. | Asset picker (AudioStream) | |
+| `is_consumable` | Internal marker, always true. Not saved to the file — ignore it. | Checkbox | |
 
 Note: `slot` on a consumable is ignored — consumables go into belt slots, not
 equipment slots. `price` is still used by shops.
@@ -631,23 +820,27 @@ equipment slots. `price` is still used by shops.
 Defines a playable class: its starting stats, starting equipment, and
 per-level growth.
 
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `class_name_text` | Class name shown in character creation. | Text | `"Warrior"` |
+| `description` | Flavour text shown when picking the class. | Textarea | |
+
 **Starting stats** (all `float`, default 50.0 each):
 
 | Field | Stat it sets | Effect on the player |
 |---|---|---|
 | `strength` | STR | Scales physical damage expressions |
-| `defense` | DEF | Scales damage-reduction expressions |
-| `constitution` | CON | Scales max HP (`max_health = CON * modifier + class_health_bonus`) |
+| `constitution` | CON | Scales max HP |
 | `agility` | AGI | Scales dodge, speed, and AGI-gated checks |
 | `spirit` | SPI | Scales max mana and SPI-based spell power |
 | `luck` | LCK | Scales proc chances and LCK-gated outcomes |
 
-**Health / mana tuning:**
+Defense is not a class stat — it comes from equipment.
+
+**Mana tuning:**
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `class_health_bonus` | Flat HP added on top of CON-derived max HP. | Float | `20.0` |
-| `class_mana_bonus` | Flat mana added on top of SPI-derived max mana. | Float | `0.0` |
 | `mana_regen_per_turn` | Mana restored at the start of each player turn. | Float | `1.0` |
 | `mana_on_kill` | Mana restored each time the player kills an enemy. | Float | `0.0` |
 
@@ -707,6 +900,7 @@ and remain active for the entire run.
 | `icon` | Icon shown in the UI. | Asset picker (Texture2D) | |
 | `stat_modifiers` | Flat stat bonuses active for the whole run. | Stat-dict editor | `DEFENSE +10` |
 | `subscriptions` | Signal → Effect bindings. Each entry fires `effect.apply(player, player)` when the named game signal fires. Use this for reactive procs (on-kill regen, on-hit counter, etc.). Always self-targeted. | Raw JSON fallback | `{ "enemy_died": <HealEffect> }` |
+| `lineage_id` | Leave empty for ordinary blessings. Patron-saint tiers share their saint's `lineage_id` so the game can swap tiers at a shrine. | StringName | `&"ambush"` |
 
 Note: `subscriptions` currently uses the raw JSON widget because it is a mixed-
 type Dictionary. Edit it carefully; the key is a signal name string and the
@@ -714,19 +908,77 @@ value is an inline Effect object in the Godot JSON marker format.
 
 ---
 
-### SpellData
+### BackgroundData
 
-A castable spell. Spells are learned from tomes and prepared into active slots.
+"Who you were" — the character-creation layer alongside class and patron saint. A small stat
+shift, starting gold, economy tweaks, and one optional passive. Fixed for the whole run.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `spell_name` | Display name on the spell button. | Text | `"Magic Missile"` |
-| `description` | Tooltip text. | Textarea | `"A bolt of arcane force."` |
+| `display_name` | Name shown in character creation. | Text | `"Gravedigger"` |
+| `description` | Flavour text shown in character creation. | Textarea | |
+| `icon` | Icon shown in character creation. | Asset picker (Texture2D) | |
+| `stat_modifiers` | Flat stat shift for the whole run. Negative values are fine for a drawback. | Stat-dict editor | `CONSTITUTION +5, LUCK -3` |
+| `starting_gold` | Gold the character starts the run with. | Integer | `25` |
+| `gold_reward_multiplier` | Multiplies gold received from events. `1.0` = normal. | Float | `1.2` |
+| `shop_buy_multiplier` | Multiplied onto shop buy prices. Lower = cheaper purchases. | Float | `0.9` |
+| `shop_sell_multiplier` | Multiplied onto shop sell prices. Higher = better sales. | Float | `1.1` |
+| `passive` | Optional unique passive, granted as a blessing at run start (stat modifiers and/or subscriptions). | Resource picker (`BlessingData`) or inline | |
+
+---
+
+### PatronSaintData
+
+"What watches over you" — the character-creation layer whose boon evolves across the run's three
+acts. A saint is a lineage of three [BlessingData](#blessingdata) tiers; the form's **Lineage**
+panel manages `lineage_id` and `tiers`.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `display_name` | Saint's name shown in character creation. | Text | `"Saint of Ambush"` |
+| `description` | Flavour text shown in character creation. | Textarea | |
+| `icon` | Icon shown in character creation. | Asset picker (Texture2D) | |
+| `lineage_id` | Shared id tying the saint to its tier blessings; every tier must carry the same value. | StringName (Lineage panel) | `&"ambush"` |
+| `tiers` | The three tier blessings by act: 0 = Act 1 (granted at creation), 1 = Act 2, 2 = Act 3 (via shrine ascension). | Array of `BlessingData` (Lineage panel) | |
+
+---
+
+### EnemyMoveData
+
+One move an enemy can make on its turn.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `move_name` | Name of the move. | Text | `"Bite"` |
+| `description` | Description of what the move does. | Textarea | |
+| `target` | Who the move affects: the player, or the enemy itself. | Enum dropdown | `PLAYER (0)`, `SELF (1)` |
+| `effects` | Effects applied when the move is used, in order. | Array of `Effect` refs or inline | `[bite_damage.tres]` |
+| `icon` | Icon for the move. | Asset picker (Texture2D) | |
+| `sound` | Sound played when the move is used. | Asset picker (AudioStream) | |
+
+---
+
+### EnemyPatternData
+
+An enemy's move script. The enemy cycles through `moves` in order, looping back to the start.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `pattern_name` | Name used to identify the pattern in the editor. | Text | `"Wolf — bite, bite, howl"` |
+| `description` | Notes describing the pattern. | Textarea | |
+| `moves` | Moves in the order the enemy uses them; repeats when it reaches the end. | Array of `EnemyMoveData` refs | `[bite, bite, howl]` |
+
+---
+
+### SpellData
+
+A castable spell. Spells are learned from tomes and prepared into active slots. Extends
+[ActionData](#actiondata) (name, target, cooldown, effects, icon, sound) and adds:
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
 | `mana_cost` | Mana consumed on cast. | Float | `5.0` |
-| `target_mode` | Who the spell hits. Same options as `AttackData.TargetMode`. | Enum dropdown | `SINGLE_ENEMY (0)`, `ALL_ENEMIES (1)`, `SELF (2)` |
-| `effects` | Effects applied on cast, in order. | Array of `Effect` refs or inline | `[power_damage.tres]` |
-| `icon` | Icon on the spell button. | Asset picker (Texture2D) | |
-| `cast_sfx` | Sound played on cast. | Asset picker (AudioStream) | |
+| `power` | The spell's flat damage number — the `power` variable in its effects. Spells have no stat scaling, so this *is* the damage. | Float | `12.0` |
 
 ---
 
@@ -796,8 +1048,14 @@ the `type` field controls which variant is active, and the editor
 
 Use the **Floor Slots** sidebar tab for a focused builder that shows a
 floor-picker and lets you add, edit, and reorder slots without opening the
-full `DungeonFloorData` form. The `?` icon next to the `type` field opens
-this help section.
+full `DungeonFloorData` form.
+
+| Field | In-game meaning | Widget |
+|---|---|---|
+| `type` | How this slot picks its event: `Fixed` (one specific event), `Random Type` (any event of a category), or `Weighted` (pick from a weighted list). | Enum dropdown |
+| `event` | Fixed only: the event that always runs in this slot. | Resource picker |
+| `event_type` | Random Type only: the category to draw a random event from. | Enum dropdown |
+| `entries` | Weighted only: the options to pick from, proportional to each entry's weight. See [WeightedEntry](#weightedentry). | Array (inline WeightedEntry) |
 
 #### FIXED (type = 0)
 
@@ -864,21 +1122,19 @@ The editor hides the unused field automatically:
 
 ### Add a new weapon end-to-end {#workflow-add-weapon}
 
-1. **Create the AttackData(s).** In the sidebar, click `+` on **Attacks**. Name
-   it (e.g. `heavy_swing`). Set `attack_name`, `target_mode`, and add a
-   `DamageEffect` to `effects` (ref an existing one or click `inline` to
-   embed a new one with the expression you need). Save.
+1. **Start the weapon wizard.** In the sidebar, click `+` on **Weapons**. Fill
+   in Identity, Handedness and Damage (`power` / `scaling`). The weapon's
+   `scene` is preset to `res://scenes/weapon.tscn`, and the slot follows from
+   the hand restriction.
 
-2. **Create the WeaponData.** Click `+` on **Weapons**. Name it (e.g.
-   `war_hammer`). Fill in:
-   - `item_name` and `description`
-   - `attacks` — add the attack(s) you just created
-   - `stat_modifiers` — add any stat bonuses
-   - `slot` — should be `WEAPON (0)`
-   - `scene` — pick `res://scenes/weapon.tscn`
-   - `price`
-   - `sprite_frames`, `paper_doll_front` — pick the sprite assets
-   - Save.
+2. **Attacks.** On the Attacks step, pick existing `AttackChain`s, or click
+   `+ New…` to create one in place. Inside that child wizard, `+ new` on the
+   `common` slot creates the `AttackData`. Its Effects step usually reuses
+   `effects/power_damage.tres`, or you can `+ New…` a new effect. Each child
+   is created and wired up when you finish it.
+
+3. **Finish the remaining steps** (visuals, economy, extras), check the
+   Review page, and click **Create**.
 
 3. **Verify.** Open the Where-used panel — the weapon should have no inbound
    refs yet. Navigate into one of your attacks via the `→` button to confirm

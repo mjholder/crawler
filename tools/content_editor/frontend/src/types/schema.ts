@@ -39,6 +39,30 @@ export function getAllProperties(
   ];
 }
 
+/** Returns the set of concrete subclass names for a given base class. */
+export function getConcreteSubclasses(baseCls: string, schema: GameSchema): string[] {
+  return Object.entries(schema.classes)
+    .filter(([, desc]) => {
+      let cur = desc.extends;
+      while (cur) {
+        if (cur === baseCls) return true;
+        cur = schema.classes[cur]?.extends ?? "";
+      }
+      return false;
+    })
+    .map(([name]) => name);
+}
+
+/** True when `cls` is `base` or descends from it. */
+export function isSubclassOf(cls: string, base: string, schema: GameSchema): boolean {
+  let cur: string | undefined = cls;
+  while (cur) {
+    if (cur === base) return true;
+    cur = schema.classes[cur]?.extends;
+  }
+  return false;
+}
+
 // Content types shown in the sidebar — each maps to a script_class and default new-file dir.
 // Entries with isBuilder:true are custom views (no file list, no + button).
 export const CONTENT_TYPES = [
@@ -50,7 +74,8 @@ export const CONTENT_TYPES = [
   { label: "Attack Chains",cls: "AttackChain",      dir: "res://resources/attacks/chains/" },
   { label: "Enemy Patterns",cls: "EnemyPatternData", dir: "res://resources/enemy_patterns/" },
   { label: "Enemy Moves",  cls: "EnemyMoveData",    dir: "res://resources/enemy_moves/" },
-  { label: "Effects",      cls: "DamageEffect",     dir: "res://resources/effects/" },
+  // Listed by DamageEffect, but "+" creates from the whole Effect family.
+  { label: "Effects",      cls: "DamageEffect",     dir: "res://resources/effects/", createCls: "Effect" },
   { label: "Classes",      cls: "PlayerClassData",  dir: "res://resources/classes/" },
   { label: "Backgrounds",  cls: "BackgroundData",   dir: "res://resources/backgrounds/" },
   { label: "Patron Saints",cls: "PatronSaintData",  dir: "res://resources/patron_saints/" },

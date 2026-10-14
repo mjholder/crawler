@@ -6,25 +6,18 @@
  * accumulates changes and saves on demand.
  */
 import { useState, useEffect } from "react";
+import { FieldHelp } from "./FieldHelp.js";
 import type { PropDescriptor, GameSchema } from "../types/schema.js";
-import { getAllProperties } from "../types/schema.js";
+import { getAllProperties, getConcreteSubclasses } from "../types/schema.js";
 import { FIELD_VISIBILITY, getFieldDirOverride, getWidgetOverride } from "../types/fieldVisibility.js";
 import { api } from "../api.js";
+import { useWizardLauncher } from "../wizard/WizardContext.js";
 
 const BUILTIN_ASSET_TYPES = new Set(["Texture2D", "AudioStream", "PackedScene", "SpriteFrames"]);
 
-/** Returns the set of concrete subclass names for a given base class. */
-function getConcreteSubclasses(baseCls: string, schema: GameSchema): string[] {
-  return Object.entries(schema.classes)
-    .filter(([, desc]) => {
-      let cur = desc.extends;
-      while (cur) {
-        if (cur === baseCls) return true;
-        cur = schema.classes[cur]?.extends ?? "";
-      }
-      return false;
-    })
-    .map(([name]) => name);
+/** Whether "+ new" can launch a creation wizard for this resource type. */
+function canCreate(resourceType: string, schema: GameSchema): boolean {
+  return !!resourceType && resourceType !== "Resource" && resourceType in schema.classes;
 }
 
 export interface FieldProps {
@@ -523,6 +516,7 @@ function ArrayField({
   onHelp?: (anchor: string) => void;
 }) {
   const arr = value ?? [];
+  const launcher = useWizardLauncher();
 
   function updateAt(i: number, newVal: unknown) {
     const next = [...arr];
@@ -559,9 +553,20 @@ function ArrayField({
           <button style={styles.removeBtn} onClick={() => remove(i)}>×</button>
         </div>
       ))}
-      <button style={styles.addBtn} onClick={() => onChange([...arr, null])}>
-        + Add
-      </button>
+      <div style={{ display: "flex" }}>
+        <button style={styles.addBtn} onClick={() => onChange([...arr, null])}>
+          + Add
+        </button>
+        {launcher && canCreate(elementType, schema) && (
+          <button
+            style={{ ...styles.addBtn, width: "auto", whiteSpace: "nowrap" as const, color: "#7a9" }}
+            title={`Create a new ${elementType} and add it`}
+            onClick={() => launcher.createNew(elementType, (v) => onChange([...arr, v]))}
+          >
+            + New…
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -589,6 +594,7 @@ function ResourceRefField({
 }) {
   const [options, setOptions] = useState<string[]>([]);
   const isBuiltin = BUILTIN_ASSET_TYPES.has(resourceType);
+  const launcher = useWizardLauncher();
 
   const isRef = !!(value && typeof value === "object" && "__ref" in (value as object));
   const isInline = !!(value && typeof value === "object" && "_godot_meta" in (value as object));
@@ -672,6 +678,15 @@ function ResourceRefField({
           →
         </button>
       )}
+      {launcher && !isBuiltin && !dirOverride && canCreate(resourceType, schema) && (
+        <button
+          style={{ ...styles.smallBtn, color: "#7a9" }}
+          title={`Create a new ${resourceType} with the wizard`}
+          onClick={() => launcher.createNew(resourceType, onChange)}
+        >
+          + new
+        </button>
+      )}
       {!isBuiltin && (
         <button
           style={styles.smallBtn}
@@ -724,6 +739,8 @@ function InlineResourceEditor({
         <FormRow
           key={p.name}
           label={p.name}
+          field={p.name}
+          ownerClass={cls}
           helpAnchor={cls === "FloorSlot" && p.name === "type" ? "floorslot" : undefined}
           onHelp={onHelp}
         >
@@ -783,11 +800,17 @@ function JsonField({
 export function FormRow({
   label,
   children,
+  field,
+  ownerClass,
   helpAnchor,
   onHelp,
 }: {
   label: string;
   children: React.ReactNode;
+  /** With `ownerClass`, shows the field's USER_GUIDE.md tooltip badge. */
+  field?: string;
+  ownerClass?: string;
+  /** Overrides where the badge (or legacy `?` button) opens the help drawer. */
   helpAnchor?: string;
   onHelp?: (anchor: string) => void;
 }) {
@@ -795,14 +818,18 @@ export function FormRow({
     <div style={styles.row}>
       <label style={styles.label}>
         {label}
-        {helpAnchor && onHelp && (
-          <button
-            style={styles.helpHintBtn}
-            onClick={() => onHelp(helpAnchor)}
-            title="Open help"
-          >
-            ?
-          </button>
+        {field && ownerClass ? (
+          <FieldHelp cls={ownerClass} field={field} helpAnchor={helpAnchor} />
+        ) : (
+          helpAnchor && onHelp && (
+            <button
+              style={styles.helpHintBtn}
+              onClick={() => onHelp(helpAnchor)}
+              title="Open help"
+            >
+              ?
+            </button>
+          )
         )}
       </label>
       <div style={styles.fieldWrap}>{children}</div>

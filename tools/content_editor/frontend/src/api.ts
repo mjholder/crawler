@@ -23,10 +23,14 @@ async function apiFetch<T>(
 export const api = {
   schema: (): Promise<GameSchema> => apiFetch("/schema"),
 
-  newResource: (path: string, cls: string): Promise<unknown> =>
+  newResource: (path: string, cls: string, fields?: Record<string, unknown>): Promise<unknown> =>
     apiFetch(`/resource/new?path=${encodeURIComponent(path)}&class=${encodeURIComponent(cls)}`, {
       method: "POST",
+      ...(fields ? { body: JSON.stringify(fields) } : {}),
     }),
+
+  exists: (path: string): Promise<boolean> =>
+    apiFetch<{ exists: boolean }>(`/exists?path=${encodeURIComponent(path)}`).then((r) => r.exists),
 
   schemaRefresh: (): Promise<GameSchema> =>
     apiFetch("/schema/refresh", { method: "POST" }),

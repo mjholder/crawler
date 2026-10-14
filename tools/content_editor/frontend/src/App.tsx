@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GameSchema } from "./types/schema.js";
-import { EVENT_TYPES, BUILDER_VIEWS } from "./types/schema.js";
+import { EVENT_TYPES, BUILDER_VIEWS, CONTENT_TYPES } from "./types/schema.js";
 import { api } from "./api.js";
 import { Sidebar } from "./components/Sidebar.js";
 import { ResourceForm } from "./components/ResourceForm.js";
@@ -12,6 +12,9 @@ import { EventEditor } from "./components/events/EventEditor.js";
 import { FloorSlotBuilder } from "./components/FloorSlotBuilder.js";
 import { HelpDrawer } from "./components/HelpDrawer.js";
 import { anchorForView } from "./help/anchorMap.js";
+import { HelpContext } from "./help/HelpContext.js";
+import { WizardHost } from "./wizard/WizardHost.js";
+import type { WizardResult } from "./wizard/types.js";
 
 type ViewMode = "form" | "table";
 
@@ -26,6 +29,9 @@ export function App() {
   const [navStack, setNavStack] = useState<NavEntry[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpAnchor, setHelpAnchor] = useState("sidebar");
+  // Active creation wizard (sidebar "+"); replaces the main pane while open.
+  const [wizard, setWizard] = useState<{ listCls: string; createCls: string; dir: string; key: number } | null>(null);
+  const [filesVersion, setFilesVersion] = useState(0);
 
   useEffect(() => {
     api.schema()
@@ -51,6 +57,7 @@ export function App() {
     setHelpAnchor(anchor);
     setHelpOpen(true);
   }, []);
+  const helpApi = useMemo(() => ({ openHelp, schema }), [openHelp, schema]);
 
   // Navigate to any res:// path — resolves its class first
   const navigateToPath = useCallback(async (path: string) => {
@@ -76,6 +83,26 @@ export function App() {
     setSelectedPath(path);
     setViewMode("form");
     setNavStack((s) => [...s, { type: selectedType, path }]);
+  }
+
+  // `listCls` is the sidebar content type; the wizard may create from a wider
+  // family (Effects list by DamageEffect but create any Effect subclass).
+  function startWizard(listCls: string, dir: string) {
+    const entry = CONTENT_TYPES.find((t) => t.cls === listCls);
+    const createCls = entry && "createCls" in entry ? entry.createCls : listCls;
+    setWizard({ listCls, createCls, dir, key: Date.now() });
+  }
+
+  // Wizard finished: open the new file in form view under the launching type.
+  function handleWizardFinish(result: WizardResult) {
+    const listCls = wizard?.listCls;
+    setWizard(null);
+    if (result.kind !== "file" || !listCls) return;
+    setFilesVersion((v) => v + 1);
+    setSelectedType(listCls);
+    setSelectedPath(result.path);
+    setViewMode("form");
+    setNavStack((s) => [...s, { type: listCls, path: result.path }]);
   }
 
   const canGoBack = navStack.length >= 2;
@@ -115,6 +142,7 @@ export function App() {
   const hasTableView = selectedType !== null && !isBuilderView;
 
   return (
+    <HelpContext.Provider value={helpApi}>
     <div style={styles.root}>
       <Sidebar
         selectedType={selectedType}
@@ -122,9 +150,23 @@ export function App() {
         selectedPath={selectedPath}
         onSelectPath={handleSelectPath}
         onOpenGuide={openHelp}
+        onNew={startWizard}
+        refreshKey={filesVersion}
       />
 
       <div style={styles.main}>
+        {wizard && (
+          <WizardHost
+            key={wizard.key}
+            requestedCls={wizard.createCls}
+            dir={wizard.dir}
+            schema={schema}
+            onFinish={handleWizardFinish}
+            onCancel={() => setWizard(null)}
+          />
+        )}
+
+        {!wizard && <>
         {/* View toggle toolbar */}
         {selectedType && (
           <div style={styles.toolbar}>
@@ -227,6 +269,7 @@ export function App() {
             onNavigate={navigateToPath}
           />
         )}
+        </>}
       </div>
 
       {helpOpen && (
@@ -237,6 +280,7 @@ export function App() {
         />
       )}
     </div>
+    </HelpContext.Provider>
   );
 }
 

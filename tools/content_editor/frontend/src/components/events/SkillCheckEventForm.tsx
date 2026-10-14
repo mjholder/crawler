@@ -1,4 +1,8 @@
 import { PathPicker } from "./PathPicker.js";
+import { FieldHelp } from "../FieldHelp.js";
+
+// Guide section holding this form's field rows (tooltips).
+const HELP = "skill-check-events";
 
 const STAT_OPTIONS = ["STRENGTH", "DEFENSE", "CONSTITUTION", "AGILITY", "SPIRIT", "LUCK"];
 
@@ -60,24 +64,24 @@ export function SkillCheckEventForm({ json, onChange, dialoguePaths, onNavigate 
       </Row>
 
       <SectionHeader>On success</SectionHeader>
-      <Row label="on_success dialogue">
+      <Row label="on_success dialogue" help="on_success">
         <PathPicker value={onSuccess} options={dialoguePaths} onChange={(v) => setField("on_success", v)} onNavigate={onNavigate} />
       </Row>
-      <Row label="experience">
+      <Row label="experience" help="rewards_on_success">
         <NumberInput value={rewardsSuccess.experience ?? 0} onChange={(v) => setField("rewards_on_success", { ...rewardsSuccess, experience: v })} />
       </Row>
-      <Row label="gold">
+      <Row label="gold" help="rewards_on_success">
         <NumberInput value={rewardsSuccess.gold ?? 0} onChange={(v) => setField("rewards_on_success", { ...rewardsSuccess, gold: v })} />
       </Row>
 
       <SectionHeader>On failure</SectionHeader>
-      <Row label="on_failure dialogue">
+      <Row label="on_failure dialogue" help="on_failure">
         <PathPicker value={onFailure} options={dialoguePaths} onChange={(v) => setField("on_failure", v)} onNavigate={onNavigate} />
       </Row>
-      <Row label="experience">
+      <Row label="experience" help="rewards_on_failure">
         <NumberInput value={rewardsFailure.experience ?? 0} onChange={(v) => setField("rewards_on_failure", { ...rewardsFailure, experience: v })} />
       </Row>
-      <Row label="gold">
+      <Row label="gold" help="rewards_on_failure">
         <NumberInput value={rewardsFailure.gold ?? 0} onChange={(v) => setField("rewards_on_failure", { ...rewardsFailure, gold: v })} />
       </Row>
     </div>
@@ -96,10 +100,10 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
   );
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) {
   return (
     <div style={styles.row}>
-      <label style={styles.label}>{label}</label>
+      <label style={styles.label}>{label}<FieldHelp section={HELP} field={help ?? label} /></label>
       <div style={styles.field}>{children}</div>
     </div>
   );

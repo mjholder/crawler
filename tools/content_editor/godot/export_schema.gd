@@ -18,7 +18,6 @@ const RESOURCE_SCRIPTS: Array[String] = [
 	"res://scripts/buff_effect.gd",
 	"res://scripts/status_effect.gd",
 	"res://scripts/chain_damage_effect.gd",
-	"res://scripts/gated_bleed_effect.gd",
 	"res://scripts/brace_effect.gd",
 	"res://scripts/power_buff_effect.gd",
 	"res://scripts/equipment_data.gd",

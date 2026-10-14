@@ -69,8 +69,5 @@
     "on_tick": { "resource_type": "Effect" },
     "on_expire": { "resource_type": "Effect" },
     "subscriptions": { "key_type": "StringName", "value_type": "Effect" }
-  },
-  "GatedBleedEffect": {
-    "status_data": { "resource_type": "StatusData" }
   }
 }

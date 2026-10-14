@@ -1,4 +1,8 @@
 import { PathPicker } from "./PathPicker.js";
+import { FieldHelp } from "../FieldHelp.js";
+
+// Guide section holding this form's field rows (tooltips).
+const HELP = "dialogue-events";
 
 interface Props {
   json: Record<string, unknown>;
@@ -36,7 +40,7 @@ export function DialogueEventForm({ json, onChange, dialoguePaths, onNavigate }:
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={styles.row}>
-      <label style={styles.label}>{label}</label>
+      <label style={styles.label}>{label}<FieldHelp section={HELP} field={label} /></label>
       <div style={styles.field}>{children}</div>
     </div>
   );

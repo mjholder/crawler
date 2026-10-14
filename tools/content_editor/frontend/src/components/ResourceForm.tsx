@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import type { GameSchema } from "../types/schema.js";
 import { getAllProperties } from "../types/schema.js";
 import { FIELD_VISIBILITY } from "../types/fieldVisibility.js";
@@ -7,6 +7,8 @@ import { FieldRenderer, FormRow } from "./FieldRenderer.js";
 import { LineageBuilder } from "./LineageBuilder.js";
 import { AttackChainBuilder } from "./AttackChainBuilder.js";
 import { WhereUsed } from "./WhereUsed.js";
+import { WizardContext } from "../wizard/WizardContext.js";
+import { WizardHost } from "../wizard/WizardHost.js";
 
 interface Props {
   resPath: string;
@@ -23,6 +25,12 @@ export function ResourceForm({ resPath, schema, onNavigate }: Props) {
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [lintErrors, setLintErrors] = useState<Array<{ path: string; message: string }>>([]);
+  // "+ new" from a picker opens a creation wizard in a modal; its result is
+  // written into the field and the form becomes dirty (still needs Save).
+  const [subWizard, setSubWizard] = useState<{ cls: string; onCreated: (v: unknown) => void } | null>(null);
+  const launcher = useMemo(() => ({
+    createNew: (cls: string, onCreated: (v: unknown) => void) => setSubWizard({ cls, onCreated }),
+  }), []);
 
   useEffect(() => {
     setLoading(true);
@@ -72,6 +80,7 @@ export function ResourceForm({ resPath, schema, onNavigate }: Props) {
   const uid = (meta?.uid as string) ?? "";
 
   return (
+    <WizardContext.Provider value={launcher}>
     <div style={styles.form}>
       {/* Header */}
       <div style={styles.header}>
@@ -137,7 +146,7 @@ export function ResourceForm({ resPath, schema, onNavigate }: Props) {
           />
         )}
         {props.map((prop) => (
-          <FormRow key={prop.name} label={prop.name}>
+          <FormRow key={prop.name} label={prop.name} field={prop.name} ownerClass={cls}>
             <FieldRenderer
               prop={prop}
               value={data[prop.name]}
@@ -152,7 +161,24 @@ export function ResourceForm({ resPath, schema, onNavigate }: Props) {
 
       {/* Where used */}
       {uid && <WhereUsed uid={uid} onNavigate={onNavigate} />}
+
+      {subWizard && (
+        <div style={styles.modalBackdrop}>
+          <div style={styles.modal}>
+            <WizardHost
+              requestedCls={subWizard.cls}
+              schema={schema}
+              onFinish={(r) => {
+                subWizard.onCreated(r.kind === "file" ? { __ref: r.path } : r.value);
+                setSubWizard(null);
+              }}
+              onCancel={() => setSubWizard(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
+    </WizardContext.Provider>
   );
 }
 
@@ -212,4 +238,12 @@ const styles = {
   lintRow: { display: "flex", gap: 8, marginBottom: 2 },
   lintPath: { color: "#fa0", fontSize: 11, fontFamily: "monospace", flexShrink: 0 },
   lintMsg: { color: "#caa", fontSize: 11 },
+  modalBackdrop: {
+    position: "fixed" as const, inset: 0, background: "rgba(0,0,0,0.6)", zIndex: 50,
+    display: "flex", alignItems: "center", justifyContent: "center",
+  },
+  modal: {
+    width: "min(1000px, 92vw)", height: "min(720px, 88vh)", display: "flex",
+    border: "1px solid #335", borderRadius: 6, overflow: "hidden", background: "#111",
+  },
 } as const;

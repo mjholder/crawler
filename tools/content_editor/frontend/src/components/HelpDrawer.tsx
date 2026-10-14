@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getSection, fullGuide } from "../help/sections.js";
+import { slugify, splitAnchor } from "../help/fieldDocs.js";
 
 interface Props {
   anchor: string;
@@ -12,6 +13,9 @@ interface Props {
 export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
   const [showFull, setShowFull] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  // Field anchors look like `equipmentdata/price`: render the section, then
+  // highlight that field's table row.
+  const { section: sectionAnchor, field } = splitAnchor(anchor);
 
   // Close on Escape.
   useEffect(() => {
@@ -22,12 +26,24 @@ export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
     return () => window.removeEventListener("keydown", handleKey);
   }, [onClose]);
 
-  // When showing the full guide, scroll to the requested anchor.
+  // When showing the full guide, scroll to the requested section.
   useEffect(() => {
-    if (!showFull || !bodyRef.current) return;
-    const el = bodyRef.current.querySelector(`[data-anchor="${anchor}"]`);
+    if (!showFull || !bodyRef.current || field) return;
+    const el = bodyRef.current.querySelector(`[data-anchor="${sectionAnchor}"]`);
     if (el) el.scrollIntoView({ block: "start" });
-  }, [showFull, anchor]);
+  }, [showFull, sectionAnchor, field]);
+
+  // Highlight and scroll to the requested field row (section or full view).
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body || !field) return;
+    const scope = (showFull ? body.querySelector(`[data-anchor="${sectionAnchor}"]`) : body) ?? body;
+    const row = findFieldRow(scope, field);
+    if (!row) return;
+    row.classList.add("help-field-hit");
+    row.scrollIntoView({ block: "center" });
+    return () => row.classList.remove("help-field-hit");
+  }, [showFull, sectionAnchor, field]);
 
   // Intercept internal #anchor link clicks — navigate within the drawer.
   function handleClick(e: React.MouseEvent<HTMLDivElement>) {
@@ -38,7 +54,7 @@ export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
     if (!href?.startsWith("#")) return;
     e.preventDefault();
     const dest = href.slice(1);
-    if (showFull) {
+    if (showFull && !dest.includes("/")) {
       const el = bodyRef.current?.querySelector(`[data-anchor="${dest}"]`);
       if (el) el.scrollIntoView({ block: "start" });
     } else {
@@ -46,7 +62,7 @@ export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
     }
   }
 
-  const section = getSection(anchor);
+  const section = getSection(sectionAnchor);
   const content = showFull ? fullGuide : (section?.markdown ?? `*No help found for "${anchor}".*`);
   const title = showFull ? "User Guide" : (section?.title ?? anchor);
 
@@ -75,7 +91,7 @@ export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
         <div ref={bodyRef} style={s.body} className="help-drawer-body" onClick={handleClick}>
           <style>{tableStyles}</style>
           {showFull ? (
-            <FullGuide content={content} currentAnchor={anchor} />
+            <FullGuide content={content} currentAnchor={sectionAnchor} />
           ) : (
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
               {content}
@@ -87,6 +103,15 @@ export function HelpDrawer({ anchor, onClose, onNavigate }: Props) {
   );
 }
 
+/** The table row whose first cell is `` `field` `` (first match in document order). */
+function findFieldRow(scope: Element, field: string): HTMLTableRowElement | null {
+  for (const row of scope.querySelectorAll("tr")) {
+    const code = row.querySelector("td:first-child code");
+    if (code?.textContent === field) return row as HTMLTableRowElement;
+  }
+  return null;
+}
+
 // Full guide with anchor markers injected before each heading.
 function FullGuide({ content, currentAnchor }: { content: string; currentAnchor: string }) {
   // Pre-process: inject `<a data-anchor="slug">` markers before each heading.
@@ -94,12 +119,6 @@ function FullGuide({ content, currentAnchor }: { content: string; currentAnchor:
   const lines = content.split("\n");
   const chunks: Array<{ anchor: string; lines: string[] }> = [];
   let current: { anchor: string; lines: string[] } | null = null;
-
-  function slugify(heading: string): string {
-    const explicit = heading.match(/\{#([a-z0-9-]+)\}/);
-    if (explicit) return explicit[1];
-    return heading.toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-");
-  }
 
   for (const line of lines) {
     const m = line.match(/^(#{2,4}) (.+)/);
@@ -130,6 +149,13 @@ function FullGuide({ content, currentAnchor }: { content: string; currentAnchor:
 }
 
 const tableStyles = `
+  .help-drawer-body tr.help-field-hit td,
+  .help-drawer-body tr.help-field-hit:nth-child(even) td {
+    background: #23304a;
+  }
+  .help-drawer-body tr.help-field-hit td:first-child {
+    box-shadow: inset 3px 0 0 #7af;
+  }
   .help-drawer-body table {
     border-collapse: collapse;
     width: 100%;
