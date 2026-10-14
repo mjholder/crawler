@@ -514,28 +514,19 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 			continue
 		# One crit roll per target governs the whole hit — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
-		for effect_res in attack_data.effects:
-			var effect := effect_res as Effect
-			if effect != null:
-				effect.apply(player, target, crit_mult, weapon_ctx)
-				if target is Enemy:
-					print("[PLAYER] %s on %s" % [attack_data.display_name, (target as Enemy).enemy_name])
+		Hit.resolve(attack_data.effects, player, target, crit_mult, weapon_ctx)
+		if target is Enemy:
+			print("[PLAYER] %s on %s" % [attack_data.display_name, (target as Enemy).enemy_name])
 
 
 func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 	# Mirror of _on_player_attack_hit for the enemy side: the game owns effect
 	# resolution because enemies hold no player reference.
 	var target: Node = enemy if move.target == EnemyMoveData.Target.SELF else player
-	var deals_damage := false
 	# Enemies roll crit off their own LUCK (0 by default, so unauthored enemies never crit).
 	var crit_mult := Combatant.CRIT_MULTIPLIER if enemy.roll_crit() else 1.0
-	for effect_res in move.effects:
-		var effect := effect_res as Effect
-		if effect == null:
-			continue
-		effect.apply(enemy, target, crit_mult)
-		if effect is DamageEffect:
-			deals_damage = true
+	Hit.resolve(move.effects, enemy, target, crit_mult)
+	var deals_damage := move.effects.any(func(e): return e is DamageEffect)
 	# Keep equipment retaliation procs firing (equipment.gd keys on enemy_attack_hit).
 	# The damage itself already reached the player via take_damage inside the effect,
 	# so the amount here is unused by the proc — pass 0.0.
@@ -589,12 +580,9 @@ func _on_player_cast_hit(spell: SpellData, targets: Array) -> void:
 			continue
 		# One crit roll per target governs the whole cast — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
-		for effect_res in spell.effects:
-			var effect := effect_res as Effect
-			if effect != null:
-				effect.apply(player, target, crit_mult, spell_ctx)
-				if target is Enemy:
-					print("[PLAYER] %s on %s" % [spell.display_name, (target as Enemy).enemy_name])
+		Hit.resolve(spell.effects, player, target, crit_mult, spell_ctx)
+		if target is Enemy:
+			print("[PLAYER] %s on %s" % [spell.display_name, (target as Enemy).enemy_name])
 
 
 func _on_player_mana_spent(amount: float) -> void:
@@ -1159,10 +1147,7 @@ func _on_consumable_use_requested(index: int) -> void:
 func _apply_consumable_effect(data: ConsumableData) -> void:
 	var targets := _resolve_consumable_targets(data.target_mode)
 	for target in targets:
-		for effect_res in data.effects:
-			var effect := effect_res as Effect
-			if effect != null:
-				effect.apply(player, target)
+		Hit.resolve(data.effects, player, target)
 
 
 func _resolve_consumable_targets(mode: ConsumableData.TargetMode) -> Array:

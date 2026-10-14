@@ -34,7 +34,8 @@ animations = [{
 "loop": true,
 "name": &"idle",
 "speed": 5.0
-}, {
+},
+{
 "frames": [{
 "duration": 1.0,
 "texture": ExtResource("3_o157q")
@@ -42,7 +43,8 @@ animations = [{
 "loop": false,
 "name": &"swing",
 "speed": 5.0
-}, {
+},
+{
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_4y2or")
@@ -67,3 +69,4 @@ scene = ExtResource("5_weapon")
 price = 80
 attacks = Array[ExtResource("attack_chain_script")]([ExtResource("6_slash"), ExtResource("7_cleave"), ExtResource("3_mvkcj")])
 proc_effects = Array[Resource]([SubResource("ProcDef_poison_on_hit")])
+scaling_stat = 0

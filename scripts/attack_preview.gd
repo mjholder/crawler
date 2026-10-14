@@ -17,6 +17,7 @@ class Line:
 	var status_data: StatusData = null
 	var stacks: int = 1
 	var pierce_ratio: float = 0.0   # DAMAGE lines only: 0–1 share of the hit that bypasses armor
+	var requires_hp_loss: bool = false  # STATUS lines only: lands only if the hit draws blood
 
 var lines: Array[Line] = []
 
@@ -68,12 +69,11 @@ func _append_effect(effect: Resource, eval: StatExprEval, source: Node, context:
 		# Fold in the equipped weapon's stack-bonus riders so the preview reflects the real applied
 		# count (a Venomous +1 turns a 1-stack poison into 2), matching StatusEffect.apply.
 		var stack_bonus := int(context.get("bonus_stacks", 0))
-		_add_status((effect as StatusEffect).status_data, (effect as StatusEffect).stacks + stack_bonus)
+		var status_effect := effect as StatusEffect
+		_add_status(status_effect.status_data, status_effect.stacks + stack_bonus, status_effect.requires_hp_loss)
 	elif effect is DamageEffect:
-		# Covers ChainDamageEffect and GatedBleedEffect too (Burst already returned above).
+		# Covers ChainDamageEffect too (Burst already returned above).
 		_add_damage(effect.damage_expression, eval, source, effect.pierce_expression, context)
-		if effect is GatedBleedEffect:
-			_add_status(effect.status_data, 1)
 	elif effect is HealEffect:
 		var heal := Line.new()
 		heal.kind = LineKind.HEAL
@@ -104,13 +104,14 @@ func _add_damage(expression: String, eval: StatExprEval, source: Node, pierce_ex
 	lines.append(line)
 
 
-func _add_status(status_data: StatusData, stacks: int) -> void:
+func _add_status(status_data: StatusData, stacks: int, requires_hp_loss: bool = false) -> void:
 	if status_data == null:
 		return
 	var line := Line.new()
 	line.kind = LineKind.STATUS
 	line.status_data = status_data
 	line.stacks = stacks
+	line.requires_hp_loss = requires_hp_loss
 	lines.append(line)
 
 
@@ -168,6 +169,8 @@ func _status_line_text(line: Line) -> String:
 		text += " (%d)" % maxi(line.stacks, 1)
 	elif line.status_data.duration != -1:
 		text += " (%d)" % line.status_data.duration
+	if line.requires_hp_loss:
+		text += " if it draws blood"
 	return text
 
 

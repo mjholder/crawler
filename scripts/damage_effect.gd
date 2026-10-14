@@ -28,7 +28,7 @@ func apply(source: Node, target: Node, crit_mult: float = 1.0, context: Dictiona
 
 
 ## Direct-hit damage roll (crit-scaled). Shared by subclasses that build on the basic hit
-## (ChainDamageEffect, GatedBleedEffect) so the damage formula lives in one place.
+## (ChainDamageEffect) so the damage formula lives in one place.
 func _roll_damage(source: Node, crit_mult: float, context: Dictionary) -> float:
 	return _eval.evaluate(damage_expression, source, context) * crit_mult
 

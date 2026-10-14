@@ -1,10 +1,9 @@
-[gd_resource type="Resource" script_class="GatedBleedEffect" format=3]
+[gd_resource type="Resource" script_class="StatusEffect" format=3]
 
-[ext_resource type="Script" path="res://scripts/gated_bleed_effect.gd" id="1_script"]
-[ext_resource type="Resource" path="res://resources/effects/statuses/bleed.tres" id="2_status"]
+[ext_resource type="Script" uid="uid://csghuvkgsslk4" path="res://scripts/status_effect.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://ca4e1nbw7njp8" path="res://resources/effects/statuses/bleed.tres" id="2_status"]
 
 [resource]
 script = ExtResource("1_script")
-damage_expression = "power * coeff + scale * scaling"
-pierce_expression = "0"
 status_data = ExtResource("2_status")
+requires_hp_loss = true
