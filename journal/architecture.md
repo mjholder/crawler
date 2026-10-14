@@ -470,8 +470,16 @@ classDiagram
     class ChainDamageEffect {
         +float chain_multiplier
     }
-    class GatedBleedEffect {
+    class StatusEffect {
         +StatusData status_data
+        +int stacks
+        +bool requires_hp_loss
+    }
+    class Hit {
+        <<RefCounted>>
+        +float hp_lost
+        +bool drew_blood
+        +resolve(effects, source, target, crit_mult, context)$ Hit
     }
     class BraceEffect {
         +String amount_expression
@@ -617,11 +625,10 @@ classDiagram
     Effect <|-- AttackCoeffBuffEffect
     Effect <|-- StatusEffect
     DamageEffect <|-- ChainDamageEffect
-    DamageEffect <|-- GatedBleedEffect
     Effect <|-- BraceEffect
     DamageEffect <|-- BurstDamageEffect
     StatusEffect o-- StatusData
-    GatedBleedEffect o-- StatusData : status_data
+    Hit ..> Effect : resolves one action's effects per target (gated pass last)
     StatusData o-- Effect : on_apply/on_tick/on_expire/subscriptions
 ```
 

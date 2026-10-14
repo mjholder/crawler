@@ -59,7 +59,9 @@
               "type": "file-explorer",
               "state": {
                 "sortOrder": "alphabetical",
-                "autoReveal": false
+                "autoReveal": false,
+                "showSearch": false,
+                "searchQuery": ""
               },
               "icon": "lucide-folder-closed",
               "title": "Files"
@@ -204,6 +206,10 @@
   },
   "active": "4a84c5afb497aa0c",
   "lastOpenFiles": [
+    "daily/2026-10-11.md",
+    "daily/2026-10-11.md.tmp.15236.87e6de10ef41",
+    "daily/2026-10-09.md",
+    "daily/2026-10-09.md.tmp.8803.5a371d5d2f98",
     "daily/2026-08-08.md.tmp.137974.f73d8ef8c920",
     "architecture.md.tmp.137974.76763f24cade",
     "architecture.md.tmp.137974.de663f9a2989",
@@ -212,10 +218,7 @@
     "daily/2026-08-08.md.tmp.137974.781b7631a22f",
     "daily/2026-08-08.md.tmp.137974.d05a47266c8d",
     "daily/2026-08-08.md.tmp.137974.c564913cc5b5",
-    "design.md.tmp.137974.38afe2fc4475",
     "daily/2026-08-08.md",
-    "daily/2026-08-08.md.tmp.5064.f741ee5026d6",
-    "architecture.md.tmp.5064.a66b9896d990",
     "daily/2026-08-07.md",
     "daily/2026-08-05.md",
     "daily/2026-08-04.md",
@@ -239,7 +242,6 @@
     "daily/2026-07-15.md",
     "daily/2026-07-14.md",
     "daily/2026-07-13.md",
-    "daily/2026-07-12.md",
     "canvas/Untitled 2.canvas",
     "canvas/Untitled 1.canvas",
     "canvas/Untitled.canvas",

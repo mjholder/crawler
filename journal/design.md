@@ -19,6 +19,42 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Content editor field tooltips are sourced from USER_GUIDE.md
+
+**Decision:** Every form field in the content editor gets a `?` badge. Its hover text is the "In-game meaning" cell of the field's row in `tools/content_editor/docs/USER_GUIDE.md`, and clicking it opens the help drawer at that row. Fields are anchored by convention as `<section>/<field>`, with no HTML anchors in the markdown. Inherited fields resolve through the schema `extends` chain. `make guide-check` fails on any schema field without a row, and on any class-section row whose field no longer exists.
+**Date:** 2026-10-11
+**Daily:** [[daily/2026-10-11]]
+**Context:** While editing, it was often unclear what a field did. The guide already had per-class field tables, but they had drifted: 115 fields were missing and 7 rows were stale.
+**Alternatives considered:** (a) GDScript `##` doc comments on each `@export`, parsed by the sidecar. Godot's inspector would show them too, but the existing comments are dev-oriented and only about 50 of ~185 fields had one. (b) A separate `field_docs.json`, which would be a second copy prone to drifting from the guide.
+**Rationale:** One place to write field docs, readable in Obsidian/GitHub as well as the editor. The tooltip and the full reference can never disagree, and the coverage check keeps the guide complete as exports change.
+**Trade-offs / risks:** Adding or renaming an `@export` now also needs a guide row. The check catches this, but only when it is run (it is part of `make verify`). The parser relies on table shape: the first cell must be `` `field` ``, and the meaning column is found by its header (meaning / what it / effect on / notes).
+
+---
+
+## Attacks are composites of single-purpose effects; an action's effects resolve as one `Hit`
+
+**Decision:** Every attack lists its damage and its statuses as separate effects (`power_damage` + `apply_bleed`, like `stab` = `power_damage` + `apply_poison`). Outcome-dependent effects no longer bundle their own damage. Instead, an action's whole `effects` list resolves against each target as a single package, `Hit.resolve(effects, source, target, crit_mult, context)` (`scripts/hit.gd`). It snapshots `target.health`, applies every ungated effect in authored order, computes the outcome (`hp_lost`, `drew_blood`), then applies the deferred gated effects (`StatusEffect` with `requires_hp_loss`) only if the hit drew blood. All four `game.gd` effect loops (player attack, cast, enemy move, consumable) call it. `GatedBleedEffect` was removed.
+**Date:** 2026-10-11
+**Daily:** [[daily/2026-10-11]]
+**Context:** `slash_uncommon` and `rend` had a single effect, `apply_bleed` (a `GatedBleedEffect`), which secretly carried the full power-damage formula. Next to `slash` (`power_damage`), "Rending Slash" read as if it had dropped its damage and only bled. The gate had to be self-contained because it compared HP around *its own* `take_damage` call. Splitting the damage out needed the gate to see the hit as a whole.
+**Alternatives considered:** (a) A per-target `hp_before_hit` key injected into the context by a `game.gd` helper, with the gate checked inside `StatusEffect.apply`. This depended on order (the bleed had to come after the damage) and spread hit bookkeeping across `game.gd`. (b) Keep `GatedBleedEffect` and only document it. That doesn't fix legibility.
+**Rationale:** Resolving the package as one unit makes the gate independent of order, keeps `game.gd` thin (one call per target), and gives later outcome-based effects (on-kill, on-armor-break) an obvious home in the deferred pass. Because gated bleed now runs through plain `StatusEffect.apply`, it also picks up weapon stack-bonus and potency riders, which `GatedBleedEffect` ignored. Crit still doubles stacks.
+**Trade-offs / risks:** `requires_hp_loss` only means something inside an action's `effects` list. Effects applied directly (DoT ticks, procs, status/blessing subscriptions) bypass `Hit` and so ignore the gate. `drew_blood` measures HP lost across *all* of the hit's ungated effects, not one particular damage effect. That is fine today, since no action carries two damage effects plus a gate.
+
+---
+
+## Content editor creation wizard — declarative step configs, prune-on-write, nested stack
+
+**Decision:** The content editor's sidebar `+` (and a new `+ new` on every resource picker) opens a step-by-step **creation wizard** instead of writing a blank `.tres` and opening the full form. Each class's wizard is a declarative `WizardConfig` (`tools/content_editor/frontend/src/wizard/configs/`): ordered steps with `when` branch gates, `required` fields that block Next, and cross-field `validate` rules. Polymorphic families (Effects, Riders) start with a Type step. Classes without a hand-authored config get a schema-derived fallback (Identity → Basics → References → Advanced). Nothing is written until Finish. The payload keeps only fields on still-active steps (filtered by `FIELD_VISIBILITY`), drops untouched GDScript defaults, then runs the config's `prune`. Nested creation is a stack of wizard frames whose results are wired into the parent field.
+**Date:** 2026-10-09
+**Daily:** [[daily/2026-10-09]]
+**Context:** The old flow (`window.prompt` for subclass + filename → blank file → full form) made it easy to miss key fields. Showing every field at once also allowed impossible combinations (e.g. `locked_offhand_attacks` on a one-hander, or a hand restriction on a two-hander), and `FIELD_VISIBILITY` only hid such fields without clearing values set earlier.
+**Alternatives considered:** Fully schema-generic wizard (no per-class configs). Rejected because it can't express branching or invalid-combination rules. Hand-authored only, with other types keeping the old flow. Rejected because `+` would behave inconsistently.
+**Rationale:** Configs are small data files beside `fieldVisibility.ts`, so adding or adjusting a wizard needs no UI work. Prune-on-write means a branch the author backs out of can't leave values on disk. The stack of frames (parents stay mounted but hidden) keeps in-progress drafts across nested detours. This also delivered the inline sub-resource card.
+**Trade-offs / risks:** GDScript defaults are duplicated in the configs (`gdDefaults`) because the schema export doesn't carry them; if a script default changes, the config goes stale. The damage is limited to a value written explicitly instead of omitted, or a misleading starting value in the wizard. Child files created by nested wizards stay on disk if the root is cancelled (there's no delete endpoint). Hand-written step lists must be updated when fields are added; new fields are still editable in Form view but won't appear in the wizard until they are. `POST /resource/new` now accepts a body of initial fields so creation is a single write.
+
+---
+
 ## Attack chains are an external per-rarity resource
 
 **Decision:** An attack's Trainer upgrade path moves out of `AttackData` into a new `AttackChain`
@@ -419,8 +455,10 @@ fits it (**hybrid**), rather than forcing everything through one channel:
   split" below.)*
 - **Lightning — chain.** `ChainDamageEffect` reaches the array-adjacent enemy via
   `target.get_parent().get_children()` (siblings under `CombatEvent/$Enemies`).
-- **Bleed — gated application.** `GatedBleedEffect` deals damage, compares `target.health`
-  before/after, and applies its status only if HP actually dropped. Self-contained.
+- **Bleed — gated application.** ~~`GatedBleedEffect` deals damage, compares `target.health`
+  before/after, and applies its status only if HP actually dropped. Self-contained.~~
+  *Superseded 2026-10-11:* the gate is now `StatusEffect.requires_hp_loss`, evaluated by the
+  `Hit` package — see "Attacks are composites of single-purpose effects" above.
 - **Shatter — suppress refresh.** `StatusData.suppresses_armor_refresh`; a guard at the top of
   both `refresh_armor()` bodies covers all three call sites at once.
 - **Brace — one-round armor bump.** `BraceEffect` raises `max_armor` and adds to `armor` directly

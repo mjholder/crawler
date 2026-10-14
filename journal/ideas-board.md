@@ -8,7 +8,6 @@ kanban-plugin: board
 
 - [ ] Player Class Roster — 10-class stat-coverage matrix — A 10-class roster giving every stat a build-focus anchor, to unblock content generation and give the balance pass a finite target. [[ideas/player-class-roster]]
 - [ ] Elemental Caster Kits — a Comparable Matrix — Mirror the Pyromancer kit skeleton (weapon + signature status + utility spell + class) across elements so they balance like-for-like. [[ideas/elemental-caster-kits]]
-- [ ] Content editor — inline sub-resource creation — Let a resource-ref dropdown create a new concrete sub-resource inline and wire it in, with breadcrumb navigation. [[ideas/content-editor-inline-subresource-creation]]
 - [ ] Dungeon types and naming — Lore-weighted dungeon taxonomy (catacombs, ossuary, undercroft, vault, plague pit, charnel ground) where shrine count tracks burial piety. [[ideas/dungeon-types-and-naming]]
 - [ ] Status-effect consumables (cure / remove) — A cure/remove-status consumable, now unblocked by Effect System v2 — authored as an Effect .tres calling remove_status. [[ideas/status-effect-consumables]]
 - [ ] Group dialogue UI components in a shared container — Wrap dialogue UI nodes in a shared layout container so they scale together. [[ideas/group-dialogue-ui-container]]
@@ -26,6 +25,7 @@ kanban-plugin: board
 
 ## In Review
 
+- [ ] Content editor — inline sub-resource creation — Shipped as part of the creation wizard (2026-10-09): `+ new` on any picker opens a nested wizard with breadcrumb and wires the result in; awaiting in-browser verification. [[ideas/content-editor-inline-subresource-creation]]
 
 
 ## Done
