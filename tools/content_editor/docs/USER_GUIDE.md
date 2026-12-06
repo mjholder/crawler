@@ -718,6 +718,16 @@ off at the next round's armor refresh. Author on a `SELF` attack.
 |---|---|---|---|
 | `amount_expression` | Flat armor added for this round. Evaluated against the bracing combatant. | Text | `"defense * 0.5"` |
 
+#### TempHpEffect
+
+Grants temporary HP. Damage drains it after the armor buffer and before real HP. Healing never
+restores it and it doesn't raise max HP. It lasts until damage drains it or the combat ends, and
+repeat grants stack. Player only. Author on a `SELF` action (e.g. the Unyielding power).
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `amount_expression` | Temporary HP granted. Evaluated against the source's stats. | Text | `"20"`, `"constitution * 0.2"` |
+
 #### StatusEffect
 
 Applies a pre-authored `StatusData` resource to the target.

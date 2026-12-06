@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_10_plus_str.tres" id="2_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_bleed_2.tres" id="3_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Shoe Knife"
+description = "A blade hidden in the boot. Deals 10 + STR damage and applies 2 Bleed."
+target_mode = 0
+cooldown = 2
+power = 0
+effects = [ExtResource("2_fx"), ExtResource("3_fx")]

@@ -85,6 +85,8 @@ const DAMAGE_NUMBER_SCENE := preload("res://scenes/damage_number.tscn")
 @export var enemy_health_bar_offset: Vector2 = Vector2(0, -40)
 
 var _enemy_bars: Dictionary = {}
+# Player temp HP, appended to the health label (see update_player_temp_hp).
+var _player_temp_hp: float = 0.0
 # Action-bar gating. A button is enabled iff it's the player's turn, weapons aren't
 # sheathed, that action slot isn't spent, and (for spells) it's affordable.
 var _sheathed: bool = true
@@ -319,9 +321,22 @@ func _on_consumable_belt_pressed(index: int) -> void:
 
 
 func update_player_health(current: float, maximum: float) -> void:
-	_player_health_label.text = "%d/%d" % [int(current), int(maximum)]
 	_player_health_bar.max_value = maximum
 	_player_health_bar.value = current
+	_refresh_player_health_label()
+
+
+## Temp HP has no bar of its own; it reads as a "+N" suffix on the health label while it lasts.
+func update_player_temp_hp(current: float) -> void:
+	_player_temp_hp = current
+	_refresh_player_health_label()
+
+
+func _refresh_player_health_label() -> void:
+	var text := "%d/%d" % [int(_player_health_bar.value), int(_player_health_bar.max_value)]
+	if _player_temp_hp > 0.0:
+		text += " +%d" % int(_player_temp_hp)
+	_player_health_label.text = text
 
 
 ## Draws the per-round armor buffer below the health bar. Stays visible even for a

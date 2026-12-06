@@ -1465,6 +1465,20 @@
 			],
 			"script": "res://scripts/tag_data.gd"
 		},
+		"TempHpEffect": {
+			"extends": "Effect",
+			"properties": [
+				{
+					"name": "amount_expression",
+					"type": "String"
+				},
+				{
+					"name": "_eval",
+					"type": "Object"
+				}
+			],
+			"script": "res://scripts/temp_hp_effect.gd"
+		},
 		"TomeData": {
 			"extends": "EquipmentData",
 			"properties": [

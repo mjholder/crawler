@@ -10,6 +10,7 @@ const CLASS_TO_ANCHOR: Record<string, string> = {
   BurstDamageEffect: "effects",
   ChainDamageEffect: "effects",
   BraceEffect: "effects",
+  TempHpEffect: "effects",
   Effect: "effects",
   ConditionalModifier: "conditionalmodifier",
   ProcDef: "procdef",

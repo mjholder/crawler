@@ -42,6 +42,11 @@ signal armor_changed(current: float, maximum: float)
 ## fully_absorbed is true when the buffer ate the whole hit (no HP will be lost this
 ## hit) — lets listeners show a single "damage taken" number colored by outcome.
 signal armor_absorbed(absorbed: float, fully_absorbed: bool)
+## Temporary HP pool changed (granted, drained by damage, or cleared at combat end).
+signal temp_hp_changed(current: float)
+## A hit was (partly or wholly) soaked by temporary HP. fully_absorbed means no real HP was lost;
+## total_amount is the whole hit (armor + temp HP soak) so a listener can show one number for it.
+signal temp_hp_absorbed(absorbed: float, fully_absorbed: bool, total_amount: float)
 
 # --- Stats ---
 @export var player_name: String = "Player"
@@ -81,6 +86,9 @@ var health: float = 0.0
 # the start of each round (begin_turn). Transient combat state — not saved.
 var armor: float = 0.0
 var max_armor: float = 0.0
+# Temporary HP: soaks damage after armor, before health. Healing never restores it and it doesn't
+# raise max_health. Lasts until damage drains it or combat ends. Transient combat state — not saved.
+var temp_hp: float = 0.0
 # Successful dodges so far this round; dodge chance halves per prior dodge (see _roll_dodge).
 var _dodge_streak: int = 0
 var max_mana: float = 0.0
@@ -235,6 +243,7 @@ func reset_run_state() -> void:
 	_action_resolving = false
 	armor = 0.0
 	max_armor = 0.0
+	temp_hp = 0.0
 	_dodge_streak = 0
 	_attack_animation_pending = false
 	_cast_animation_pending = false
@@ -599,6 +608,25 @@ func reset_combat_state() -> void:
 	for action_slot in _cooldowns:
 		_cooldowns[action_slot].clear()
 		_used_slots[action_slot] = false
+	_clear_temp_hp()
+
+
+## Adds to the temporary HP pool. Repeat grants stack; there is no cap.
+func add_temp_hp(amount: float) -> void:
+	if is_dead:
+		return
+	amount = roundf(amount)
+	if amount <= 0.0:
+		return
+	temp_hp += amount
+	temp_hp_changed.emit(temp_hp)
+
+
+func _clear_temp_hp() -> void:
+	if temp_hp <= 0.0:
+		return
+	temp_hp = 0.0
+	temp_hp_changed.emit(temp_hp)
 
 
 ## The offhand offers no action only when a two-handed weapon locks it and defines no
@@ -747,14 +775,24 @@ func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false,
 	# HP/armor breakdown agree (e.g. 14 at 50% pierce reads as 7 to HP, 7 to armor).
 	amount = roundf(amount)
 	var net_amount: float = amount
+	var armor_absorbed_amount := 0.0
 	if not bypass_armor:
 		net_amount = _apply_defense(amount, pierce)
-		var absorbed := amount - net_amount
-		if absorbed > 0.0:
-			armor_absorbed.emit(absorbed, roundf(net_amount) <= 0.0)
+		armor_absorbed_amount = amount - net_amount
 	net_amount = roundf(net_amount)  # HP is integral — round the applied delta, not the raw math
+	# Temp HP sits between armor and health. Pierce and armor-bypassing ticks skip armor, not this.
+	var temp_absorbed := minf(temp_hp, maxf(net_amount, 0.0))
+	if temp_absorbed > 0.0:
+		temp_hp -= temp_absorbed
+		net_amount -= temp_absorbed
+		temp_hp_changed.emit(temp_hp)
+	# Only one of the two absorb signals reports a full block, so listeners show a single number.
+	if armor_absorbed_amount > 0.0:
+		armor_absorbed.emit(armor_absorbed_amount, net_amount <= 0.0 and temp_absorbed <= 0.0)
+	if temp_absorbed > 0.0:
+		temp_hp_absorbed.emit(temp_absorbed, net_amount <= 0.0, amount)
 	if net_amount <= 0.0:
-		return  # the armor buffer soaked the whole hit — no HP loss, no hurt feedback
+		return  # armor and temp HP soaked the whole hit — no HP loss, no hurt feedback
 	health = maxf(health - net_amount, 0.0)
 	print("  Player HP: %.0f / %.0f" % [health, max_health])
 	damaged.emit(net_amount, is_crit, roundf(amount))

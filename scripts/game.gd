@@ -451,6 +451,8 @@ func set_player(p: Player) -> void:
 	player.dodged.connect(_on_player_dodged)
 	player.armor_changed.connect(_on_player_armor_changed)
 	player.armor_absorbed.connect(_on_player_armor_absorbed)
+	player.temp_hp_changed.connect(_gui.update_player_temp_hp)
+	player.temp_hp_absorbed.connect(_on_player_temp_hp_absorbed)
 	player.status_applied.connect(func(d: StatusData) -> void:
 		_gui.refresh_player_statuses(player.get_active_statuses())
 		_gui.log_message("You gain %s." % d.display_name))
@@ -482,6 +484,13 @@ func _on_player_armor_absorbed(absorbed: float, fully_absorbed: bool) -> void:
 	# so the two never stack.
 	if fully_absorbed:
 		_gui.spawn_player_armor_damage(absorbed)
+
+
+func _on_player_temp_hp_absorbed(absorbed: float, fully_absorbed: bool, total_amount: float) -> void:
+	_gui.log_message("Your temporary HP absorbs %d damage." % int(absorbed))
+	# Same one-number rule as armor: a full block (armor + temp HP) shows the gray total here.
+	if fully_absorbed:
+		_gui.spawn_player_armor_damage(total_amount)
 
 
 func _on_player_damaged(amount: float, is_crit: bool, total_amount: float) -> void:

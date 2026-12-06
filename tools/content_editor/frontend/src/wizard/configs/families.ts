@@ -14,6 +14,7 @@ const EFFECT_DEFAULTS: Record<string, WizardData> = {
   PowerBuffEffect:   { mode: 0, amount_expression: "5", duration: 3 },
   StatusEffect:      { stacks: 1, requires_hp_loss: false },
   BraceEffect:       { amount_expression: "defense * 0.5" },
+  TempHpEffect:      { amount_expression: "20" },
 };
 
 const EFFECT_REQUIRED: Record<string, string[]> = {
@@ -31,6 +32,7 @@ export const effectConfig: WizardConfig = {
     { cls: "BurstDamageEffect", hint: "DoT that scales with remaining duration (status on_tick)" },
     { cls: "ChainDamageEffect", hint: "Hit + arc to adjacent enemies" },
     { cls: "BraceEffect", hint: "One-round armor bump (self)" },
+    { cls: "TempHpEffect", hint: "Temporary HP that lasts until broken or combat ends (self)" },
   ],
   gdDefaults: (cls) => EFFECT_DEFAULTS[cls] ?? {},
   steps: (cls, schema): WizardStep[] => [
