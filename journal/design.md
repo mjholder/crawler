@@ -19,6 +19,18 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Power is a third action slot; `Player.Hand` becomes `ActionSlot`
+
+**Decision:** The player gets a third independently gated per-round action, **Power**, next to the two hands. It is implemented as a third value of the per-slot action enum, now renamed from `Player.Hand` to `Player.ActionSlot { MAINHAND, OFFHAND, POWER }`. Registries, cooldowns, used flags (`_used_slots`), targeting and GUI rows are all keyed by it. Powers are a new `PowerData extends ActionData` with a flat authored `power` (resolved like spells, no stat term) and no mana cost. They are gated by one-per-round plus their own `cooldown`. They are granted by `BlessingData.powers` (so patron-saint tiers swap powers on ascension) and by a new `PowerRider` on equipped items (any slot or ring).
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** We wanted a signature-move layer that comes from who watches over you (blessings) and from exceptional gear, without crowding the hands' movesets.
+**Alternatives considered:** (a) A parallel power system beside the hand registries. That would duplicate targeting, cooldowns and button gating. (b) Reusing AttackData/SpellData in the slot. Attacks with no owning weapon resolve through Fists, which is misleading. (c) Gating with charges per combat or mana. Cooldown already exists and is badged in the UI. Mana would blur powers into spells. (d) An authored `powers` field on `EquipmentData`. A rider keeps powers off commons, so THE LAW holds and generated loot can roll them.
+**Rationale:** The action pipeline was already slot-shaped, so adding a value generalizes everything. The rename keeps the names honest once a non-hand slot exists. Flat content-carried potency matches the mana-as-capacity stance for spells.
+**Trade-offs / risks:** Powers are keyed by `display_name` in the slot registry, so two sources granting the same-named power register once. Hand-only code keeps its hand naming (`_build_hand_actions`, the offhand animation path), so "slot" and "hand" now both appear in `player.gd`. A blessing granting powers triggers a full slot rebuild on add/remove.
+
+---
+
 ## Content editor field tooltips are sourced from USER_GUIDE.md
 
 **Decision:** Every form field in the content editor gets a `?` badge. Its hover text is the "In-game meaning" cell of the field's row in `tools/content_editor/docs/USER_GUIDE.md`, and clicking it opens the help drawer at that row. Fields are anchored by convention as `<section>/<field>`, with no HTML anchors in the markdown. Inherited fields resolve through the schema `extends` chain. `make guide-check` fails on any schema field without a row, and on any class-section row whose field no longer exists.

@@ -25,6 +25,7 @@ kanban-plugin: board
 
 ## In Review
 
+- [ ] Power Action Slot — A third per-round action slot (mainhand + offhand + power) filled by blessing / saint-tier powers and rare+ PowerRiders; foundation shipped 2026-12-06, awaiting playtest + content. [[ideas/power-action-slot]]
 - [ ] Content editor — inline sub-resource creation — Shipped as part of the creation wizard (2026-10-09): `+ new` on any picker opens a nested wizard with breadcrumb and wires the result in; awaiting in-browser verification. [[ideas/content-editor-inline-subresource-creation]]
 
 

@@ -192,9 +192,9 @@ classDiagram
 
 ## 3. Turn & signal flow
 
-Three flows that cover the combat loop end-to-end. See [[detailed/game-flow.md]] and [[detailed/enemy-system.md]]. The **player turn** is **dual-action**: two independently-gated hands (mainhand = WEAPON slot, offhand = OFFHAND slot). Each action marks its hand used and emits `action_resolved(hand)` — it does **not** end the turn. The mainhand action is still gated by the weapon's animation (its `attack_hit`/`cast_hit` waits for the sprite); offhand actions resolve immediately (v1, non-animating). The turn ends only when the player presses **End Turn** (`end_turn_requested` → `Player.end_turn()` → `turn_ended`), which is also where statuses tick. The **enemy turn** runs one enemy at a time from a queue `CombatEvent` maintains. **Event completion** is the single exit point — `Game._on_event_complete` applies rewards and frees the event.
+Three flows that cover the combat loop end-to-end. See [[detailed/game-flow.md]] and [[detailed/enemy-system.md]]. The **player turn** is **multi-action**: three independently-gated action slots (`Player.ActionSlot` — `MAINHAND` = WEAPON slot, `OFFHAND` = OFFHAND slot, `POWER` = every power granted by blessings and `PowerRider`s). Each action marks its slot used and emits `action_resolved(action_slot)` — it does **not** end the turn. Powers have no weapon scene: `_do_power` emits `power_hit` immediately and `Game._on_player_power_hit` resolves it like a cast (flat `power_context_for`), also emitting `player_power_used` on the bus. The mainhand action is still gated by the weapon's animation (its `attack_hit`/`cast_hit` waits for the sprite); offhand actions resolve immediately (v1, non-animating). The turn ends only when the player presses **End Turn** (`end_turn_requested` → `Player.end_turn()` → `turn_ended`), which is also where statuses tick. The **enemy turn** runs one enemy at a time from a queue `CombatEvent` maintains. **Event completion** is the single exit point — `Game._on_event_complete` applies rewards and frees the event.
 
-`game.gd` also emits a **lifecycle signal bus** at each transition — `player_turn_started/ended`, `enemy_turn_started/ended(enemy)`, `event_started/completed(event)`, `combat_wave_started/completed`, `player_attack_hit`, `enemy_attack_hit`, `player_damaged/healed`, `enemy_damaged/died`, `consumable_used`. These are omitted from the flow below to keep it readable; they fire in parallel with the sequence shown. Statuses, blessings, and equipment procs will subscribe to them in later phases.
+`game.gd` also emits a **lifecycle signal bus** at each transition — `player_turn_started/ended`, `enemy_turn_started/ended(enemy)`, `event_started/completed(event)`, `combat_wave_started/completed`, `player_attack_hit`, `enemy_attack_hit`, `player_damaged/healed`, `enemy_damaged/died`, `consumable_used`, `player_power_used`. These are omitted from the flow below to keep it readable; they fire in parallel with the sequence shown. Statuses, blessings, and equipment procs will subscribe to them in later phases.
 
 ```mermaid
 sequenceDiagram
@@ -208,27 +208,27 @@ sequenceDiagram
 
     rect rgb(230, 245, 255)
     note over User,Weapon: Player turn — mainhand attack (dual-action)
-    Game->>Player: begin_turn()  (reset _mainhand_used/_offhand_used)
-    User->>GUI: click action button (hand)
-    GUI->>Game: attack_requested(hand, name)
-    Game->>Game: enter targeting state (remember hand)
+    Game->>Player: begin_turn()  (reset _used_slots; POWER spent if no powers)
+    User->>GUI: click action button (action_slot)
+    GUI->>Game: attack_requested(action_slot, name)
+    Game->>Game: enter targeting state (remember action_slot)
     User->>GUI: click same button (confirm)
-    GUI->>Game: attack_requested(hand, name)
-    Game->>Player: set_pending_attack_payload(AttackData, targets)
-    Game->>Player: execute_action(hand, name)
+    GUI->>Game: attack_requested(action_slot, name)
+    Game->>Player: set_pending_attack_payload(AttackData, targets)  (or _spell_ / _power_payload)
+    Game->>Player: execute_action(action_slot, name)
     Player-->>Weapon: attack_performed / offhand_attack_performed(AttackData, targets)  (per hand)
     Weapon->>Weapon: play "attack" anim  (offhand weapon mirrored via scale.x = -1)
     Game->>Game: apply effects to each target
     Weapon-->>Player: animation_finished
-    Player-->>Game: action_resolved(hand)  (hand marked used; turn NOT ended)
-    Game->>GUI: refresh bar — used hand disabled, other hand live
+    Player-->>Game: action_resolved(action_slot)  (slot marked used; turn NOT ended)
+    Game->>GUI: refresh bar — used slot disabled, other slots live
     end
 
     rect rgb(220, 235, 255)
     note over User,Player: Player turn — end turn (explicit)
     User->>GUI: click End Turn
     GUI->>Game: end_turn_requested
-    Game->>Player: end_turn()  (offhand may be unused)
+    Game->>Player: end_turn()  (offhand / power may be unused)
     Player->>Player: _tick_statuses()
     Player-->>Game: turn_ended
     Game->>Game: state = ENEMY_TURN
@@ -319,6 +319,8 @@ Phase 9 added the **three-layer character identity**: alongside `PlayerClassData
 
 **Phase 26 — attack chains become an external resource (2026-10-01).** The Phase 25 linked chain is replaced. New **`AttackChain`** (`Resource`) holds one `AttackData` slot per rarity (`common` / `uncommon` / `rare` / `epic` / `legendary`; gaps allowed) and walks in both directions (`tier(r)`, `base_rarity()`, `next_rarity(r)`, `prev_rarity(r)`, `resolve(r)`, `is_trainable()`). `AttackData` loses `rarity` / `lineage_id` / `next_tier` — a tier's rarity is the slot it sits in. `EquipmentData.attacks` and `WeaponData.as_offhand_attacks` / `locked_offhand_attacks` are now `Array[AttackChain]`; every previously-referenced attack got a chain in `resources/attacks/chains/` (17, four with Uncommon tiers). `ItemInstance.attack_ranks` (lineage → steps) becomes **`attack_tiers`** (chain `resource_path` → trained rarity, absent = base tier), and the training API (`attack_tier` / `effective_attack` / `next_attack_tier` / `can_train_attack` / `train_attack`) takes the chain. `Player._resolve_attack(inst, chain)`, `TrainerPanel` rows and `game._on_gui_trainer_train_requested` resolve through the chain; `_hand_attacks` still holds resolved `AttackData`, so everything downstream is unchanged. Content editor: `attack_chain.gd` added to the schema exporter allowlist, `annotations.json` element types switched to `AttackChain`, and a dedicated `AttackChainBuilder` panel (rarity-coloured slot rows + "+ new tier") replaces the generic form for chains. See [[design.md]] — Attack chains are an external per-rarity resource, [[daily/2026-10-01]].
 
+**Phase 27 — Power action slot (2026-12-06).** `Player.Hand` is renamed **`ActionSlot`** (`MAINHAND`, `OFFHAND`, `POWER`), and the per-hand registries, cooldowns, signals and accessors follow it (`_slot_actions`/`_slot_attacks`/`_slot_spells`, `get_slot_*`, `is_slot_used`, `slot_actions_changed`, `action_resolved(action_slot)`). The two used-flags collapse into a `_used_slots` dict. Hand-only code keeps its hand naming (`_build_hand_actions`, the offhand animation path, `HandRestriction`). New **`PowerData`** (`extends ActionData`, flat `power`, no mana) fills the POWER slot. `_build_power_actions()` collects it from `BlessingData.powers` (so saint tiers swap powers on ascension) and from `ItemInstance.granted_powers()` (new **`PowerRider`**) across every equipped instance and ring, deduped by name. `add_blessing`/`remove_blessing` rebuild the slots when the blessing grants powers. One power per round, each with its own `cooldown`. `Game` targets powers through a third `_targeting_power` branch and resolves `power_hit` via `Hit.resolve` with `power_context_for`. `GUI` gains a `PowerActions` row (centred above End Turn, hidden when empty), and `_populate_hand_group` generalizes to `_populate_action_group` over any `ActionData`. `AttackPreview` handles `PowerData`. Content: `resources/powers/` (`ambush_strike`, `radiant_burst`), the EPIC `resources/riders/radiant.tres`, and Ambush tier 1 now grants Ambush Strike. See [[design.md]] — Power is a third action slot, [[daily/2026-12-06]].
+
 ```mermaid
 classDiagram
     class EquipmentData {
@@ -382,6 +384,7 @@ classDiagram
         +effective_riders() Array
         +stack_bonus() int
         +granted_innate_spells() Array
+        +granted_powers() Array
         +smith_power_bonus(scale) float
         +effective_attack(chain) AttackData
         +attack_tier(chain) int
@@ -420,6 +423,9 @@ classDiagram
     class InnateSpellRider {
         +SpellData spell
     }
+    class PowerRider {
+        +PowerData power
+    }
     class TomeData {
         +SpellData spell
     }
@@ -453,6 +459,9 @@ classDiagram
     }
     class SpellData {
         +float mana_cost
+        +float power
+    }
+    class PowerData {
         +float power
     }
     class Effect {
@@ -506,6 +515,7 @@ classDiagram
         +String display_name
         +Dictionary stat_modifiers
         +Dictionary subscriptions
+        +Array~PowerData~ powers
         +StringName lineage_id
     }
     class BackgroundData {
@@ -589,6 +599,7 @@ classDiagram
     EquipmentData <|-- TomeData
     ActionData <|-- AttackData
     ActionData <|-- SpellData
+    ActionData <|-- PowerData
     Equipment <|-- Weapon
     EquipmentData ..> Equipment : scene instantiates
     EquipmentData o-- ProcDef : proc_effects
@@ -603,6 +614,9 @@ classDiagram
     RiderData <|-- PotencyRider
     RiderData <|-- InnateSpellRider
     InnateSpellRider ..> SpellData : grants
+    RiderData <|-- PowerRider
+    PowerRider ..> PowerData : grants
+    BlessingData o-- PowerData : powers
     Inventory o-- ItemInstance : equipped/rings/bag
     Equipment ..> ItemInstance : item_instance
     PlayerClassData o-- EquipmentData : starting loadout
