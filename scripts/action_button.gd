@@ -13,7 +13,7 @@ signal pressed
 @onready var _cooldown_label: Label = $CooldownContainer/CooldownLabel
 
 # --- State ---
-var hand: int = -1
+var action_slot: int = -1
 var action_name: String = ""
 var cost: float = 0.0
 var cooldown_remaining: int = 0
@@ -27,8 +27,8 @@ func _ready() -> void:
 
 ## Sets the action name, cost badge (hidden when cost <= 0), and cooldown badge
 ## (a turns-remaining number shown, with the button dimmed, while cooldown > 0).
-func configure(p_hand: int, p_action_name: String, p_cost: float, p_cooldown_remaining: int = 0, p_tooltip: String = "") -> void:
-	hand = p_hand
+func configure(p_action_slot: int, p_action_name: String, p_cost: float, p_cooldown_remaining: int = 0, p_tooltip: String = "") -> void:
+	action_slot = p_action_slot
 	action_name = p_action_name
 	cost = p_cost
 	cooldown_remaining = p_cooldown_remaining

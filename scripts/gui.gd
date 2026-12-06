@@ -5,7 +5,7 @@ extends CanvasLayer
 signal character_created(player_name: String, class_data: PlayerClassData, background: BackgroundData, patron: PatronSaintData)
 signal level_up_complete
 signal quit_to_main_requested
-signal attack_requested(hand: int, attack_name: String)
+signal attack_requested(action_slot: int, attack_name: String)
 signal end_turn_requested
 signal dialogue_complete(terminal_node_id: String)
 signal skill_check_complete(success: bool)
@@ -513,15 +513,15 @@ func rebuild_action_buttons(
 	_mh_used = mainhand_used
 	_oh_used = offhand_used
 	_oh_locked = offhand_locked
-	_populate_hand_group(_mainhand_actions, Player.Hand.MAINHAND, mainhand_attacks, mainhand_spells, mainhand_cooldowns)
-	_populate_hand_group(_offhand_actions, Player.Hand.OFFHAND, offhand_attacks, offhand_spells, offhand_cooldowns)
+	_populate_hand_group(_mainhand_actions, Player.ActionSlot.MAINHAND, mainhand_attacks, mainhand_spells, mainhand_cooldowns)
+	_populate_hand_group(_offhand_actions, Player.ActionSlot.OFFHAND, offhand_attacks, offhand_spells, offhand_cooldowns)
 	# The offhand row hides entirely when the hand offers nothing (e.g. a two-hander that
 	# locks the offhand and grants no supporting action).
 	_offhand_actions.visible = _offhand_actions.get_child_count() > 0
 	_apply_action_states()
 
 
-func _populate_hand_group(group: HBoxContainer, hand: int, attacks: Array, spells: Array, cooldowns: Dictionary = {}) -> void:
+func _populate_hand_group(group: HBoxContainer, action_slot: int, attacks: Array, spells: Array, cooldowns: Dictionary = {}) -> void:
 	if group == null:
 		return
 	for child in group.get_children():
@@ -530,19 +530,19 @@ func _populate_hand_group(group: HBoxContainer, hand: int, attacks: Array, spell
 		var atk := atk_res as AttackData
 		if atk != null:
 			var atk_cd: int = cooldowns.get(atk.display_name, 0)
-			_add_action_button(group, hand, atk.display_name, 0.0, atk_cd, _build_action_tooltip(atk, atk.display_name, atk.target_mode, atk.description, atk_cd))
+			_add_action_button(group, action_slot, atk.display_name, 0.0, atk_cd, _build_action_tooltip(atk, atk.display_name, atk.target_mode, atk.description, atk_cd))
 	for spell_res in spells:
 		var spell := spell_res as SpellData
 		if spell != null:
 			var spell_cd: int = cooldowns.get(spell.display_name, 0)
-			_add_action_button(group, hand, spell.display_name, spell.mana_cost, spell_cd, _build_action_tooltip(spell, spell.display_name, spell.target_mode, spell.description, spell_cd))
+			_add_action_button(group, action_slot, spell.display_name, spell.mana_cost, spell_cd, _build_action_tooltip(spell, spell.display_name, spell.target_mode, spell.description, spell_cd))
 
 
-func _add_action_button(group: HBoxContainer, hand: int, action_name: String, cost: float, cooldown_remaining: int = 0, tooltip: String = "") -> void:
+func _add_action_button(group: HBoxContainer, action_slot: int, action_name: String, cost: float, cooldown_remaining: int = 0, tooltip: String = "") -> void:
 	var action := ACTION_SCENE.instantiate() as ActionButtonUI
 	group.add_child(action)
-	action.configure(hand, action_name, cost, cooldown_remaining, tooltip)
-	action.pressed.connect(func() -> void: attack_requested.emit(hand, action_name))
+	action.configure(action_slot, action_name, cost, cooldown_remaining, tooltip)
+	action.pressed.connect(func() -> void: attack_requested.emit(action_slot, action_name))
 
 
 ## Sets the combatant whose stats feed action-button damage/status preview tooltips.
@@ -584,10 +584,10 @@ func _apply_action_states() -> void:
 		_end_turn_button.disabled = not (_is_player_turn and not _sheathed)
 
 
-func _apply_group_states(group: HBoxContainer, hand_used: bool) -> void:
+func _apply_group_states(group: HBoxContainer, slot_used: bool) -> void:
 	if group == null:
 		return
-	var base := _is_player_turn and not _sheathed and not hand_used
+	var base := _is_player_turn and not _sheathed and not slot_used
 	for child in group.get_children():
 		var action := child as ActionButtonUI
 		if action == null:
@@ -595,7 +595,7 @@ func _apply_group_states(group: HBoxContainer, hand_used: bool) -> void:
 		action.set_disabled(not base or (action.cost > 0.0 and _action_mana < action.cost) or action.cooldown_remaining > 0)
 
 
-func set_targeting_action(hand: int, action_name: String) -> void:
+func set_targeting_action(action_slot: int, action_name: String) -> void:
 	var targeting := action_name != ""
 	for group in [_mainhand_actions, _offhand_actions]:
 		if group == null:
@@ -605,7 +605,7 @@ func set_targeting_action(hand: int, action_name: String) -> void:
 			if action == null:
 				continue
 			action.set_focus_enabled(not targeting)
-			action.set_highlighted(targeting and action.hand == hand and action.action_name == action_name)
+			action.set_highlighted(targeting and action.action_slot == action_slot and action.action_name == action_name)
 
 
 func set_player_turn(is_player_turn: bool) -> void:

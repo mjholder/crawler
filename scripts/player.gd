@@ -14,12 +14,12 @@ signal attack_hit(attack_data: AttackData, targets: Array)
 ## offhand only animates on offhand actions (and vice-versa for the mainhand).
 signal offhand_attack_performed(attack_data: AttackData, targets: Array)
 signal offhand_cast_performed(spell: SpellData, targets: Array)
-## One hand's action finished resolving (animation + effects done). The turn does NOT end
-## here — that's explicit via end_turn(). game.gd refreshes the action bar on this.
-signal action_resolved(hand: int)
-## A hand's available actions changed (equip/unequip, spell prep). Triggers a full
+## One action slot's action finished resolving (animation + effects done). The turn does NOT
+## end here — that's explicit via end_turn(). game.gd refreshes the action bar on this.
+signal action_resolved(action_slot: int)
+## An action slot's available actions changed (equip/unequip, spell prep). Triggers a full
 ## action-bar rebuild in game.gd. Distinct from prepared_spells_changed (spell-prep UI).
-signal hand_actions_changed
+signal slot_actions_changed
 signal gold_changed(new_total: int)
 signal experience_changed(new_total: int)
 signal stats_changed(stats: Dictionary)
@@ -64,11 +64,12 @@ signal armor_absorbed(absorbed: float, fully_absorbed: bool)
 # --- State Machine ---
 enum State { IDLE, DEAD }
 
-# --- Hands (dual-action combat) ---
-# Each hand is an independently-gated action slot. Mainhand = WEAPON slot, offhand =
-# OFFHAND slot. A hand's action group is derived from the item it holds (see
-# _rebuild_hand_actions). Actions never end the turn — only end_turn() does.
-enum Hand { MAINHAND, OFFHAND }
+# --- Action slots (multi-action combat) ---
+# Each action slot is independently gated: one action per slot per round. The two hands map
+# to equipment slots (mainhand = WEAPON, offhand = OFFHAND) and derive their action group
+# from the item they hold (see _rebuild_slot_actions). Actions never end the turn — only
+# end_turn() does.
+enum ActionSlot { MAINHAND, OFFHAND }
 
 var _state: State = State.IDLE
 var max_health: float = 0.0
@@ -90,10 +91,9 @@ var pending_growth_bonuses: Dictionary = {}
 var is_dead: bool = false
 var mana_regen: float = 0.0
 var mana_on_kill: float = 0.0
-var _mainhand_used: bool = false
-var _offhand_used: bool = false
+var _used_slots := { ActionSlot.MAINHAND: false, ActionSlot.OFFHAND: false }  # slot -> spent this round
 var _action_resolving: bool = false   # one action in flight; blocks a second until it resolves
-var _pending_hand: Hand = Hand.MAINHAND
+var _pending_action_slot: ActionSlot = ActionSlot.MAINHAND
 var _attack_animation_pending: bool = false
 var _cast_animation_pending: bool = false
 # Offhand equivalents, used only when a weapon (with an animating scene) sits in the offhand.
@@ -145,16 +145,16 @@ const _UNARMED: AttackData = preload("res://resources/equipment/weapons/unarmed_
 const _FISTS: WeaponData = preload("res://resources/equipment/weapons/fists.tres")
 
 # --- Actions ---
-# Per-hand registries: hand -> {action_name: Callable}. A mainhand "Strike" and an
-# offhand "Punch" never collide. Register via register_action(name, callable, hand);
-# call via execute_action(hand, name). _hand_attacks / _hand_spells hold the source
+# Per-slot registries: action slot -> {action_name: Callable}. A mainhand "Strike" and an
+# offhand "Punch" never collide. Register via register_action(name, callable, action_slot);
+# call via execute_action(action_slot, name). _slot_attacks / _slot_spells hold the source
 # resources so game.gd can build buttons and resolve names without re-deriving.
-var _hand_actions := { Hand.MAINHAND: {}, Hand.OFFHAND: {} }
-var _hand_attacks := { Hand.MAINHAND: [], Hand.OFFHAND: [] }   # hand -> Array[AttackData]
-var _hand_spells := { Hand.MAINHAND: [], Hand.OFFHAND: [] }    # hand -> Array[SpellData]
-# Live per-action cooldowns: hand -> {action_name: turns_remaining}. Seeded on use from
+var _slot_actions := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {} }
+var _slot_attacks := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [] }   # action slot -> Array[AttackData]
+var _slot_spells := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [] }    # action slot -> Array[SpellData]
+# Live per-action cooldowns: action slot -> {action_name: turns_remaining}. Seeded on use from
 # the source resource's `cooldown`, decremented once per player turn in begin_turn().
-var _cooldowns := { Hand.MAINHAND: {}, Hand.OFFHAND: {} }
+var _cooldowns := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {} }
 
 
 func _ready() -> void:
@@ -166,11 +166,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# An action resolves (animation + effects done) one frame after it's issued. Mark its
-	# hand used and notify listeners — but never end the turn here; that's explicit.
+	# slot used and notify listeners — but never end the turn here; that's explicit.
 	if _action_resolving and _is_turn_complete():
 		_action_resolving = false
-		_set_hand_used(_pending_hand)
-		action_resolved.emit(_pending_hand)
+		_set_slot_used(_pending_action_slot)
+		action_resolved.emit(_pending_action_slot)
 
 
 # --- Initialization ---
@@ -207,12 +207,12 @@ func reset_run_state() -> void:
 	for bd in _blessings.duplicate():
 		remove_blessing(bd)
 	_active_statuses.clear()
-	_hand_actions[Hand.MAINHAND].clear()
-	_hand_actions[Hand.OFFHAND].clear()
-	_hand_attacks[Hand.MAINHAND] = []
-	_hand_attacks[Hand.OFFHAND] = []
-	_hand_spells[Hand.MAINHAND] = []
-	_hand_spells[Hand.OFFHAND] = []
+	_slot_actions[ActionSlot.MAINHAND].clear()
+	_slot_actions[ActionSlot.OFFHAND].clear()
+	_slot_attacks[ActionSlot.MAINHAND] = []
+	_slot_attacks[ActionSlot.OFFHAND] = []
+	_slot_spells[ActionSlot.MAINHAND] = []
+	_slot_spells[ActionSlot.OFFHAND] = []
 	_learned_spells.clear()
 	_prepared_spells.clear()
 	_innate_spell_names.clear()
@@ -225,10 +225,9 @@ func reset_run_state() -> void:
 	_in_flight_spell_targets = []
 	_pending_spell = null
 	_pending_spell_targets = []
-	_mainhand_used = false
-	_offhand_used = false
-	for hand in _cooldowns:
-		_cooldowns[hand].clear()
+	for action_slot in _cooldowns:
+		_cooldowns[action_slot].clear()
+		_used_slots[action_slot] = false
 	_action_resolving = false
 	armor = 0.0
 	max_armor = 0.0
@@ -361,19 +360,19 @@ func _register_actions() -> void:
 	pass
 
 
-func register_action(action_name: String, callable: Callable, hand: Hand = Hand.MAINHAND) -> void:
-	_hand_actions[hand][action_name] = callable
+func register_action(action_name: String, callable: Callable, action_slot: ActionSlot = ActionSlot.MAINHAND) -> void:
+	_slot_actions[action_slot][action_name] = callable
 
 
-func unregister_action(action_name: String, hand: Hand = Hand.MAINHAND) -> void:
-	_hand_actions[hand].erase(action_name)
+func unregister_action(action_name: String, action_slot: ActionSlot = ActionSlot.MAINHAND) -> void:
+	_slot_actions[action_slot].erase(action_name)
 
 
-## Resets both hands at the start of the player's turn. The offhand starts spent only
+## Resets every action slot at the start of the player's turn. The offhand starts spent only
 ## when it has no action to offer (locked by a two-hander with no supporting action).
 func begin_turn() -> void:
-	_mainhand_used = false
-	_offhand_used = _offhand_has_no_action()
+	_used_slots[ActionSlot.MAINHAND] = false
+	_used_slots[ActionSlot.OFFHAND] = _offhand_has_no_action()
 	_action_resolving = false
 	# Round start: full dodge chance and a fresh armor buffer for the round ahead.
 	_dodge_streak = 0
@@ -407,20 +406,20 @@ func pass_turn() -> void:
 	end_turn()
 
 
-func is_hand_used(hand: Hand) -> bool:
-	return _mainhand_used if hand == Hand.MAINHAND else _offhand_used
+func is_slot_used(action_slot: ActionSlot) -> bool:
+	return _used_slots[action_slot]
 
 
 func is_offhand_locked() -> bool:
 	return _inventory.is_slot_locked(Enums.Slot.OFFHAND)
 
 
-func get_hand_attacks(hand: Hand) -> Array:
-	return _hand_attacks[hand]
+func get_slot_attacks(action_slot: ActionSlot) -> Array:
+	return _slot_attacks[action_slot]
 
 
-func get_hand_spells(hand: Hand) -> Array:
-	return _hand_spells[hand]
+func get_slot_spells(action_slot: ActionSlot) -> Array:
+	return _slot_spells[action_slot]
 
 
 ## Weapon-anatomy variables for evaluating an attack's damage expressions: the effective power
@@ -490,51 +489,51 @@ func _weapon_context_from(power: float, scaling: float, scale_stat: Enums.Stat) 
 ## Which equipped weapon slot's hand holds this attack (WEAPON / OFFHAND), or -1 if neither —
 ## unarmed punches and SELF actions from an empty hand have no backing weapon.
 func _weapon_slot_owning_attack(attack_data: AttackData) -> int:
-	if _hand_attacks[Hand.MAINHAND].has(attack_data):
+	if _slot_attacks[ActionSlot.MAINHAND].has(attack_data):
 		return Enums.Slot.WEAPON
-	if _hand_attacks[Hand.OFFHAND].has(attack_data):
+	if _slot_attacks[ActionSlot.OFFHAND].has(attack_data):
 		return Enums.Slot.OFFHAND
 	return -1
 
 
-func execute_action(hand: Hand, action_name: String) -> void:
-	if is_dead or _action_resolving or is_hand_used(hand):
+func execute_action(action_slot: ActionSlot, action_name: String) -> void:
+	if is_dead or _action_resolving or is_slot_used(action_slot):
 		return
-	if get_cooldown_remaining(hand, action_name) > 0:
+	if get_cooldown_remaining(action_slot, action_name) > 0:
 		return
-	if not _hand_actions[hand].has(action_name):
+	if not _slot_actions[action_slot].has(action_name):
 		return
-	print("[PLAYER] Action (%s): %s" % ["main" if hand == Hand.MAINHAND else "off", action_name])
-	_pending_hand = hand
-	_hand_actions[hand][action_name].call()
+	print("[PLAYER] Action (%s): %s" % ["main" if action_slot == ActionSlot.MAINHAND else "off", action_name])
+	_pending_action_slot = action_slot
+	_slot_actions[action_slot][action_name].call()
 	_action_resolving = true
 	# An action that reaches here always commits, so start its cooldown now.
-	var cd := _action_base_cooldown(hand, action_name)
+	var cd := _action_base_cooldown(action_slot, action_name)
 	if cd > 0:
-		_cooldowns[hand][action_name] = cd
+		_cooldowns[action_slot][action_name] = cd
 
 
 ## Returns the authored cooldown of the named action in this hand (0 if none).
-func _action_base_cooldown(hand: Hand, action_name: String) -> int:
-	for atk in _hand_attacks[hand]:
+func _action_base_cooldown(action_slot: ActionSlot, action_name: String) -> int:
+	for atk in _slot_attacks[action_slot]:
 		if atk != null and atk.display_name == action_name:
 			return atk.cooldown
-	for spell in _hand_spells[hand]:
+	for spell in _slot_spells[action_slot]:
 		if spell != null and spell.display_name == action_name:
 			return spell.cooldown
 	return 0
 
 
 ## Turns left before the named action can be used again (0 = ready).
-func get_cooldown_remaining(hand: Hand, action_name: String) -> int:
-	return _cooldowns[hand].get(action_name, 0)
+func get_cooldown_remaining(action_slot: ActionSlot, action_name: String) -> int:
+	return _cooldowns[action_slot].get(action_name, 0)
 
 
 ## Snapshot of the hand's active cooldowns for the UI: {action_name: turns_remaining}.
-func get_hand_cooldowns(hand: Hand) -> Dictionary:
+func get_slot_cooldowns(action_slot: ActionSlot) -> Dictionary:
 	var out := {}
-	for action_name in _cooldowns[hand]:
-		var remaining: int = _cooldowns[hand][action_name]
+	for action_name in _cooldowns[action_slot]:
+		var remaining: int = _cooldowns[action_slot][action_name]
 		if remaining > 0:
 			out[action_name] = remaining
 	return out
@@ -542,29 +541,25 @@ func get_hand_cooldowns(hand: Hand) -> Dictionary:
 
 ## Decrements every active cooldown by one player turn, clearing those that reach 0.
 func _tick_cooldowns() -> void:
-	for hand in _cooldowns:
-		for action_name in _cooldowns[hand].keys():
-			var remaining: int = _cooldowns[hand][action_name] - 1
+	for action_slot in _cooldowns:
+		for action_name in _cooldowns[action_slot].keys():
+			var remaining: int = _cooldowns[action_slot][action_name] - 1
 			if remaining > 0:
-				_cooldowns[hand][action_name] = remaining
+				_cooldowns[action_slot][action_name] = remaining
 			else:
-				_cooldowns[hand].erase(action_name)
+				_cooldowns[action_slot].erase(action_name)
 
 
-func _set_hand_used(hand: Hand) -> void:
-	if hand == Hand.MAINHAND:
-		_mainhand_used = true
-	else:
-		_offhand_used = true
+func _set_slot_used(action_slot: ActionSlot) -> void:
+	_used_slots[action_slot] = true
 
 
 ## Clears fight-scoped action state so nothing leaks into the next combat: per-action
-## cooldowns and hand-used flags. Called from CombatEvent._on_exit() when a fight ends.
+## cooldowns and slot-used flags. Called from CombatEvent._on_exit() when a fight ends.
 func reset_combat_state() -> void:
-	for hand in _cooldowns:
-		_cooldowns[hand].clear()
-	_mainhand_used = false
-	_offhand_used = false
+	for action_slot in _cooldowns:
+		_cooldowns[action_slot].clear()
+		_used_slots[action_slot] = false
 
 
 ## The offhand offers no action only when a two-handed weapon locks it and defines no
@@ -594,7 +589,7 @@ func _do_attack() -> void:
 	print("  Player performs: %s" % attack_data.display_name)
 	# Each hand animates its own weapon scene when it holds one; otherwise the hit resolves
 	# immediately. A non-SELF attack defers its hit until the weapon's hit_landed fires.
-	if _pending_hand == Hand.MAINHAND:
+	if _pending_action_slot == ActionSlot.MAINHAND:
 		var weapon_data := _inventory.get_equipped(Enums.Slot.WEAPON)
 		if weapon_data != null and weapon_data.scene != null and attack_data.target_mode != ActionData.TargetMode.SELF:
 			_attack_animation_pending = true
@@ -864,7 +859,7 @@ func _recalculate_prep_slots() -> void:
 	prep_slots = new_size
 	prep_slots_changed.emit(prep_slots)
 	prepared_spells_changed.emit(get_castable_spells())
-	_rebuild_hand_actions()
+	_rebuild_slot_actions()
 
 
 func learn_spell(spell: SpellData) -> void:
@@ -893,7 +888,7 @@ func prepare_spell(spell: SpellData, index: int) -> void:
 		return
 	_prepared_spells[index] = spell
 	prepared_spells_changed.emit(get_castable_spells())
-	_rebuild_hand_actions()
+	_rebuild_slot_actions()
 
 
 func unprepare_spell(index: int) -> void:
@@ -904,7 +899,7 @@ func unprepare_spell(index: int) -> void:
 		return
 	_prepared_spells[index] = null
 	prepared_spells_changed.emit(get_castable_spells())
-	_rebuild_hand_actions()
+	_rebuild_slot_actions()
 
 
 func get_castable_spells() -> Array[SpellData]:
@@ -970,7 +965,7 @@ func _do_cast() -> void:
 	print("  Player casts: %s" % spell.display_name)
 	# Each hand animates its own weapon scene when it holds one; otherwise the cast resolves
 	# immediately. A non-SELF cast defers its hit until the weapon's cast animation finishes.
-	if _pending_hand == Hand.MAINHAND:
+	if _pending_action_slot == ActionSlot.MAINHAND:
 		var weapon_data := _inventory.get_equipped(Enums.Slot.WEAPON)
 		if weapon_data != null and weapon_data.scene != null and spell.target_mode != ActionData.TargetMode.SELF:
 			_cast_animation_pending = true
@@ -1004,7 +999,7 @@ func _on_slot_changed(slot: Enums.Slot, new_data: EquipmentData, old_data: Equip
 	_recalculate_max_health()
 	_recalculate_max_mana()
 	_recalculate_prep_slots()
-	_rebuild_hand_actions()
+	_rebuild_slot_actions()
 	stats_changed.emit(build_stats_dict())
 
 
@@ -1016,40 +1011,40 @@ func _on_ring_changed(_index: int, new_data: EquipmentData, old_data: EquipmentD
 	_recalculate_max_health()
 	_recalculate_max_mana()
 	_recalculate_prep_slots()
-	_rebuild_hand_actions()
+	_rebuild_slot_actions()
 	stats_changed.emit(build_stats_dict())
 
 
-# --- Hand action registry ---
+# --- Action slot registry ---
 
-## Single source of truth for what each hand can do. Rebuilds both registries and their
+## Single source of truth for what each action slot can do. Rebuilds every registry and their
 ## source-resource lists from the currently equipped items + castable repertoire, then
 ## announces the change so the action bar rebuilds. Called on any equip/unequip or
 ## spell-prep change — never per turn.
 ## Public re-entry for callers that changed what an equipped item grants without touching the
 ## equip itself — the town Trainer, which swaps an attack for a higher authored tier.
-func refresh_hand_actions() -> void:
-	_rebuild_hand_actions()
+func refresh_slot_actions() -> void:
+	_rebuild_slot_actions()
 
 
-func _rebuild_hand_actions() -> void:
-	_hand_actions[Hand.MAINHAND].clear()
-	_hand_actions[Hand.OFFHAND].clear()
-	_hand_attacks[Hand.MAINHAND] = []
-	_hand_attacks[Hand.OFFHAND] = []
-	_hand_spells[Hand.MAINHAND] = []
-	_hand_spells[Hand.OFFHAND] = []
+func _rebuild_slot_actions() -> void:
+	_slot_actions[ActionSlot.MAINHAND].clear()
+	_slot_actions[ActionSlot.OFFHAND].clear()
+	_slot_attacks[ActionSlot.MAINHAND] = []
+	_slot_attacks[ActionSlot.OFFHAND] = []
+	_slot_spells[ActionSlot.MAINHAND] = []
+	_slot_spells[ActionSlot.OFFHAND] = []
 	_rebuild_innate_spell_names()
-	_build_hand_actions(Hand.MAINHAND, Enums.Slot.WEAPON)
-	_build_hand_actions(Hand.OFFHAND, Enums.Slot.OFFHAND)
-	hand_actions_changed.emit()
+	_build_hand_actions(ActionSlot.MAINHAND, Enums.Slot.WEAPON)
+	_build_hand_actions(ActionSlot.OFFHAND, Enums.Slot.OFFHAND)
+	slot_actions_changed.emit()
 
 
 ## Populates one hand from the item in its slot. Attacks come from the item's `attacks`;
 ## casting (the prepared repertoire) requires the item to be a focus (grants_casting);
 ## a weapon always channels its own innate spells. A locked offhand draws its supporting
 ## actions from the two-hander; an empty, capability-less hand falls back to the punch.
-func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
+func _build_hand_actions(action_slot: ActionSlot, slot: Enums.Slot) -> void:
 	if slot == Enums.Slot.OFFHAND and _inventory.is_slot_locked(Enums.Slot.OFFHAND):
 		var wdata := _inventory.get_equipped(Enums.Slot.WEAPON) as WeaponData
 		if wdata != null:
@@ -1057,11 +1052,11 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 			# training ranks.
 			var main_inst := _inventory.get_equipped_instance(Enums.Slot.WEAPON)
 			for chain in wdata.locked_offhand_attacks:
-				_register_hand_attack(hand, _resolve_attack(main_inst, chain))
+				_register_slot_attack(action_slot, _resolve_attack(main_inst, chain))
 		return
 	var data := _inventory.get_equipped(slot)
 	if data == null:
-		_register_hand_attack(hand, _UNARMED)
+		_register_slot_attack(action_slot, _UNARMED)
 		return
 	var inst := _inventory.get_equipped_instance(slot)
 	# A weapon placed in the offhand uses its as_offhand_attacks moveset if it defines one,
@@ -1073,20 +1068,20 @@ func _build_hand_actions(hand: Hand, slot: Enums.Slot) -> void:
 			attack_source = off_moveset
 	var granted := false
 	for chain in attack_source:
-		granted = _register_hand_attack(hand, _resolve_attack(inst, chain)) or granted
+		granted = _register_slot_attack(action_slot, _resolve_attack(inst, chain)) or granted
 	if data.grants_casting:
 		for spell in get_castable_spells():
-			granted = _register_hand_spell(hand, spell) or granted
+			granted = _register_slot_spell(action_slot, spell) or granted
 	elif data is WeaponData:
 		for spell_res in (data as WeaponData).innate_spells:
-			granted = _register_hand_spell(hand, spell_res as SpellData) or granted
+			granted = _register_slot_spell(action_slot, spell_res as SpellData) or granted
 	# Innate-spell riders grant a hand-local castable that bypasses prep slots. _do_cast resolves
-	# from _hand_spells[hand], so registering the instance's granted spells here is sufficient.
+	# from _slot_spells[action_slot], so registering the instance's granted spells here is sufficient.
 	if inst != null:
 		for spell in inst.granted_innate_spells():
-			granted = _register_hand_spell(hand, spell as SpellData) or granted
+			granted = _register_slot_spell(action_slot, spell as SpellData) or granted
 	if not granted:
-		_register_hand_attack(hand, _UNARMED)
+		_register_slot_attack(action_slot, _UNARMED)
 
 
 ## Maps one of a weapon's AttackChains to the tier this particular instance has been trained to
@@ -1100,19 +1095,19 @@ func _resolve_attack(inst: ItemInstance, chain: AttackChain) -> AttackData:
 	return inst.effective_attack(chain)
 
 
-func _register_hand_attack(hand: Hand, atk: AttackData) -> bool:
+func _register_slot_attack(action_slot: ActionSlot, atk: AttackData) -> bool:
 	if atk == null:
 		return false
-	register_action(atk.display_name, _do_attack, hand)
-	_hand_attacks[hand].append(atk)
+	register_action(atk.display_name, _do_attack, action_slot)
+	_slot_attacks[action_slot].append(atk)
 	return true
 
 
-func _register_hand_spell(hand: Hand, spell: SpellData) -> bool:
+func _register_slot_spell(action_slot: ActionSlot, spell: SpellData) -> bool:
 	if spell == null:
 		return false
-	register_action(spell.display_name, _do_cast, hand)
-	_hand_spells[hand].append(spell)
+	register_action(spell.display_name, _do_cast, action_slot)
+	_slot_spells[action_slot].append(spell)
 	return true
 
 
@@ -1161,7 +1156,7 @@ func _setup_equipment(slot, data: EquipmentData) -> void:
 			offhand_cast_performed.connect((node as Weapon)._on_player_cast)
 			(node as Weapon).cast_animation_finished.connect(_on_offhand_cast_animation_finished)
 	# A two-handed weapon evicts and locks the offhand. Hand action registries are
-	# rebuilt centrally in _rebuild_hand_actions() (called from _on_slot_changed).
+	# rebuilt centrally in _rebuild_slot_actions() (called from _on_slot_changed).
 	if slot == Enums.Slot.WEAPON and data is WeaponData:
 		print("[PLAYER] Equipped weapon: %s" % data.item_name)
 		var wdata := data as WeaponData

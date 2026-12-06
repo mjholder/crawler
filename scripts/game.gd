@@ -75,7 +75,7 @@ var current_act: int = 1
 # --- Targeting State ---
 
 var _targeting_action: String = ""
-var _targeting_hand: Player.Hand = Player.Hand.MAINHAND
+var _targeting_action_slot: Player.ActionSlot = Player.ActionSlot.MAINHAND
 var _targeting_attack: AttackData = null
 var _targeting_spell: SpellData = null
 var _targeting_candidates: Array = []
@@ -181,24 +181,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # --- Targeting ---
 
-func _on_action_requested(hand: int, action_name: String) -> void:
+func _on_action_requested(action_slot: int, action_name: String) -> void:
 	if state != Enums.TurnState.PLAYER_TURN:
 		return
-	if _targeting_action == action_name and _targeting_hand == hand:
+	if _targeting_action == action_name and _targeting_action_slot == action_slot:
 		_confirm_targeting()
 		return
 	_cancel_targeting()
-	if player.get_cooldown_remaining(hand, action_name) > 0:
+	if player.get_cooldown_remaining(action_slot, action_name) > 0:
 		_gui.show_status("On cooldown")
 		return
 	# Resolve the name within the requesting hand's own action list.
-	for atk_res in player.get_hand_attacks(hand):
+	for atk_res in player.get_slot_attacks(action_slot):
 		var atk := atk_res as AttackData
 		if atk != null and atk.display_name == action_name:
 			_targeting_attack = atk
 			break
 	if _targeting_attack == null:
-		for spell_res in player.get_hand_spells(hand):
+		for spell_res in player.get_slot_spells(action_slot):
 			var spell := spell_res as SpellData
 			if spell != null and spell.display_name == action_name:
 				var cost := player.compute_spell_cost(spell)
@@ -210,7 +210,7 @@ func _on_action_requested(hand: int, action_name: String) -> void:
 	if _targeting_attack == null and _targeting_spell == null:
 		return
 	_targeting_action = action_name
-	_targeting_hand = hand
+	_targeting_action_slot = action_slot
 	_targeting_candidates = _build_candidates(_active_target_mode())
 	if _targeting_candidates.is_empty():
 		_targeting_action = ""
@@ -219,7 +219,7 @@ func _on_action_requested(hand: int, action_name: String) -> void:
 		return
 	_targeting_index = 0
 	_show_targeting_visuals()
-	_gui.set_targeting_action(_targeting_hand, action_name)
+	_gui.set_targeting_action(_targeting_action_slot, action_name)
 
 
 func _active_target_mode() -> ActionData.TargetMode:
@@ -257,9 +257,9 @@ func _confirm_targeting() -> void:
 		_cancel_targeting()
 		return
 	var confirmed_action := _targeting_action
-	var confirmed_hand := _targeting_hand
+	var confirmed_action_slot := _targeting_action_slot
 	_hide_targeting_visuals()
-	_gui.set_targeting_action(_targeting_hand, "")
+	_gui.set_targeting_action(_targeting_action_slot, "")
 	_targeting_action = ""
 	_targeting_candidates = []
 	_targeting_index = 0
@@ -272,14 +272,14 @@ func _confirm_targeting() -> void:
 		var confirmed_spell := _targeting_spell
 		_targeting_spell = null
 		player.set_pending_spell_payload(confirmed_spell, targets)
-	player.execute_action(confirmed_hand, confirmed_action)
+	player.execute_action(confirmed_action_slot, confirmed_action)
 
 
 func _cancel_targeting() -> void:
 	if _targeting_action == "":
 		return
 	_hide_targeting_visuals()
-	_gui.set_targeting_action(_targeting_hand, "")
+	_gui.set_targeting_action(_targeting_action_slot, "")
 	_targeting_action = ""
 	_targeting_attack = null
 	_targeting_spell = null
@@ -429,7 +429,7 @@ func set_player(p: Player) -> void:
 	player.stats_changed.connect(_on_player_stats_changed)
 	player.attack_hit.connect(_on_player_attack_hit)
 	player.cast_hit.connect(_on_player_cast_hit)
-	player.hand_actions_changed.connect(_on_player_hand_actions_changed)
+	player.slot_actions_changed.connect(_on_player_slot_actions_changed)
 	player.action_resolved.connect(_on_player_action_resolved)
 	player.mana_spent.connect(_on_player_mana_spent)
 	player.mana_restored.connect(_on_player_mana_restored)
@@ -534,7 +534,7 @@ func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 		enemy_attack_hit.emit(enemy, 0.0)
 
 
-func _on_player_hand_actions_changed() -> void:
+func _on_player_slot_actions_changed() -> void:
 	if _targeting_action != "":
 		_cancel_targeting()
 	_refresh_action_bar()
@@ -543,7 +543,7 @@ func _on_player_hand_actions_changed() -> void:
 ## One hand finished resolving. Refresh the bar so the used hand disables and the other
 ## re-enables (recomputing spell affordability against spent mana), then unlock input.
 ## Guard against the post-killing-blow window where the wave is clearing into RESOLUTION.
-func _on_player_action_resolved(_hand: int) -> void:
+func _on_player_action_resolved(_action_slot: int) -> void:
 	if state != Enums.TurnState.PLAYER_TURN:
 		return
 	if current_event is CombatEvent and _build_candidates(ActionData.TargetMode.SINGLE_ENEMY).is_empty():
@@ -561,12 +561,12 @@ func _on_end_turn_requested() -> void:
 
 func _refresh_action_bar() -> void:
 	_gui.rebuild_action_buttons(
-		player.get_hand_attacks(Player.Hand.MAINHAND), player.get_hand_spells(Player.Hand.MAINHAND),
-		player.get_hand_attacks(Player.Hand.OFFHAND), player.get_hand_spells(Player.Hand.OFFHAND),
+		player.get_slot_attacks(Player.ActionSlot.MAINHAND), player.get_slot_spells(Player.ActionSlot.MAINHAND),
+		player.get_slot_attacks(Player.ActionSlot.OFFHAND), player.get_slot_spells(Player.ActionSlot.OFFHAND),
 		player.mana,
-		player.is_hand_used(Player.Hand.MAINHAND), player.is_hand_used(Player.Hand.OFFHAND),
+		player.is_slot_used(Player.ActionSlot.MAINHAND), player.is_slot_used(Player.ActionSlot.OFFHAND),
 		player.is_offhand_locked(),
-		player.get_hand_cooldowns(Player.Hand.MAINHAND), player.get_hand_cooldowns(Player.Hand.OFFHAND))
+		player.get_slot_cooldowns(Player.ActionSlot.MAINHAND), player.get_slot_cooldowns(Player.ActionSlot.OFFHAND))
 
 
 func _on_player_cast_hit(spell: SpellData, targets: Array) -> void:
@@ -1011,7 +1011,7 @@ func _on_gui_trainer_train_requested(weapon_index: int, attack_index: int) -> vo
 	_gui.show_trainer_status("%s becomes %s." % [current.display_name, next.display_name])
 	_apply_weapon_promotion(inst)
 	# The hand holds the old tier's AttackData until the moveset is rebuilt.
-	player.refresh_hand_actions()
+	player.refresh_slot_actions()
 	_gui.update_player_gold(player.gold)
 	_gui.refresh_trainer_panel(_upgradable_weapons(), player.gold)
 
