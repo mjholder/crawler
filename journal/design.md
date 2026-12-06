@@ -19,6 +19,16 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Stat buffs are steady X-for-Y-turns modifiers, not decaying stacks
+
+**Decision:** `BuffEffect` no longer builds a `stack_decays` status. A stat buff is a flat `+X` to one stat for `duration` turns (default **1**; `-1` = until combat ends), and the amount holds steady the whole time. Turns count off at the start of the bearer's turn, so duration 1 covers the rest of the current turn and the opponent's reply. The new `StatusData.expires_on_turn_start` flag marks this: such statuses skip `_tick_statuses` and are counted down by `Combatant.expire_turn_start_statuses()` at turn start. Re-applying a buff on the same stat adds to the live amount and keeps the longer duration. A crit doubles the amount, not the duration. Existing buff content keeps its authored durations.
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** Buffs ticked down like poison (N stacks = N turns, crit = double duration). A buff should read as "X potency for Y turns", and default to a burst for the round.
+**Alternatives considered:** (a) Fixed one round with no duration field. This was tried first, then replaced by a duration defaulting to 1 so longer buffs stay authorable. (b) Count down at the end of the bearer's own turn. That is simpler, but defensive buffs (Flicker's AGI, Skeleton Guard's DEF) would wear off before the opponent ever attacks. (c) Re-applying refreshes instead of summing. That makes a second tonic in the same round wasted.
+**Rationale:** Counting down at turn start makes "Y turns" mean the same thing for offensive and defensive buffs. Summing keeps re-application meaningful now that stacks don't extend duration.
+**Trade-offs / risks:** Summing amounts across different-duration sources while keeping the longer duration means a short buff's bonus can ride on a long one's timer. `PowerBuffEffect` still uses the old decaying-stack model, so the two buff kinds behave differently until it is migrated too.
+
 ## Temporary HP is a combat-scoped pool between armor and health
 
 **Decision:** The player has a `temp_hp` pool. Damage drains the armor buffer first, then temp HP, then health. Pierce and armor-bypassing DoT ticks skip armor but are still soaked by temp HP. Healing never restores it, it has no max, and it doesn't raise `max_health`. Repeat grants stack additively. It lasts until damage drains it or combat ends (`Player.reset_combat_state`). It is granted by `TempHpEffect` and is player-only for now. Signals: `temp_hp_changed` updates the HUD, which shows it as a `+N` suffix on the health label, and `temp_hp_absorbed` drives the combat log and the single gray "fully blocked" number.
