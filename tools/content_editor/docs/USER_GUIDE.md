@@ -683,19 +683,22 @@ Restores HP to the target equal to the result of `heal_expression`.
 
 #### BuffEffect
 
-Applies a temporary stat buff to the target for a set number of turns.
-Internally creates a `StatusData` on the fly; no separate `StatusData` resource
+Applies a flat stat buff to the target for `duration` turns. The amount stays the
+same the whole time; it doesn't shrink like poison. Turns count off at the start of
+the holder's turn, so `duration` 1 covers the rest of this turn and the opponent's
+reply. Internally creates a `StatusData` on the fly; no separate `StatusData` resource
 is needed.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `stat` | Which stat is buffed. | Enum dropdown (Enums.Stat) | `STRENGTH (0)`, `DEFENSE (1)` |
 | `amount_expression` | Flat amount added to the stat. Evaluated against the target. | Text | `"20"`, `"spirit * 0.5"` |
-| `duration` | Number of turns the buff lasts. | Integer | `3` |
+| `duration` | Turns the buff lasts, counted at the start of the holder's turn. `-1` = until combat ends. | Integer | `1` (default) |
 | `icon` | Icon shown in the status strip. Empty = the shared regen icon. | Asset picker (Texture2D) | |
 
-The buff stacks with the REFRESH policy: applying the same buff again resets
-the duration.
+Applying a buff on the same stat again before it wears off adds to the live
+amount (two +20 STR buffs = +40 STR) and keeps the longer remaining duration. A crit
+doubles the amount, not the duration.
 
 #### PowerBuffEffect
 
@@ -706,7 +709,7 @@ a `SELF` action to self-buff.
 |---|---|---|---|
 | `mode` | Which part of the damage formula is buffed. `POWER_ADD`: flat bonus power ("+5 Power"). `COEFF_ADD`: a share of the weapon's power (`0.3` = +30%). `COEFF_MULT`: multiplies the coefficient (`1.3` = ×1.3). | Enum dropdown | `POWER_ADD (0)`, `COEFF_ADD (1)`, `COEFF_MULT (2)` |
 | `amount_expression` | Size of the buff, read according to `mode`. Evaluated against the target. | Text | `"5"`, `"0.3"`, `"1.3"` |
-| `duration` | Number of turns the buff lasts. | Integer | `3` |
+| `duration` | Turns the buff lasts (poison-style countdown; a crit doubles it). | Integer | `3` |
 | `icon` | Icon shown in the status strip. Empty = the shared regen icon. | Asset picker (Texture2D) | |
 
 #### BraceEffect
@@ -801,6 +804,7 @@ to a combatant.
 | `on_expire` | Effect that fires once when the status runs out. | Resource (inline or ref) | |
 | `stack_decays` | Poison-style: each tick uses up one stack and the status ends at 0 stacks, so stacks = turns left. Off = `duration` sets the lifetime and stacks only scale strength. | Checkbox | `true` for poison |
 | `burst_on_turn_start` | Fire-style: the whole stack pool goes off at once at the start of the holder's turn (`on_tick` fires for stacks, stacks−1 … 1), then the status is removed. | Checkbox | `false` |
+| `expires_on_turn_start` | Steady buff: strength stays fixed while `duration` counts down at the start of the holder's turn (not the end). Re-applying replaces it rather than adding stacks, keeping the longer duration. `stack_decays` is ignored. | Checkbox | `false` (stat buffs set it) |
 | `persistence` | `COMBAT` statuses clear when the fight ends; `PERSISTENT` ones (from gear or backgrounds) last the whole run. | Enum dropdown | `COMBAT (0)`, `PERSISTENT (1)` |
 | `suppresses_armor_refresh` | Shatter: while held, the holder's armor doesn't refill at the start of the round. | Checkbox | `false` |
 | `incoming_attack_multiplier` | Multiplies attack damage the holder takes (damage-over-time ticks are unaffected). `1.5` = vulnerable, `0.5` = warded. | Float | `1.0` |

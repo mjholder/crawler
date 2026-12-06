@@ -1384,6 +1384,10 @@
 					"type": "bool"
 				},
 				{
+					"name": "expires_on_turn_start",
+					"type": "bool"
+				},
+				{
 					"enum_values": {
 						"Combat": 0,
 						"Persistent": 1

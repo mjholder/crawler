@@ -81,6 +81,19 @@ func apply_status(data: StatusData, source: Node, stacks: int = 1, potency: int 
 	var grant: int = maxi(stacks, 1)
 	for instance in _active_statuses:
 		if instance.data.tag == data.tag:
+			# Steady buffs swap in the new data (the applier has already folded in the old amount)
+			# and stay a single stack — the strength lives in stat_modifiers, not stacks. The longer
+			# of the two durations wins (-1 = permanent beats any count).
+			if data.expires_on_turn_start:
+				instance.data = data
+				if instance.turns_remaining == -1 or data.duration == -1:
+					instance.turns_remaining = -1
+				else:
+					instance.turns_remaining = maxi(instance.turns_remaining, data.duration)
+				if not data.stat_modifiers.is_empty():
+					_on_stat_modifiers_changed()
+				status_applied.emit(data)
+				return
 			instance.stacks += grant
 			# Potency is a per-application intensity, not a pool: keep the strongest edge that hit,
 			# rather than summing (two poison weapons shouldn't stack per-tick damage without limit).
@@ -179,6 +192,9 @@ func _tick_statuses() -> void:
 		# gone before this runs; skip so a burst never also ticks at end of turn.
 		if instance.data.burst_on_turn_start:
 			continue
+		# Steady buffs count down at the start of the bearer's turn instead (expire_turn_start_statuses).
+		if instance.data.expires_on_turn_start:
+			continue
 		if instance.data.on_tick != null:
 			(instance.data.on_tick as Effect).apply_tick(instance.source, self, instance)
 		# Stack-decaying statuses drain one stack per tick (kept in lockstep with
@@ -200,6 +216,34 @@ func _tick_statuses() -> void:
 		if not instance.data.stat_modifiers.is_empty():
 			_on_stat_modifiers_changed()
 		status_expired.emit(instance.data)
+
+
+## Count down every steady buff (stat buffs) at the start of the bearer's turn and drop the ones
+## that run out. Runs before the armor refresh so an expiring DEF buff doesn't seed the new
+## round's armor buffer.
+func expire_turn_start_statuses() -> void:
+	var expired: Array[StatusInstance] = []
+	for instance in _active_statuses:
+		if not instance.data.expires_on_turn_start or instance.turns_remaining == -1:
+			continue
+		instance.turns_remaining -= 1
+		if instance.turns_remaining <= 0:
+			expired.append(instance)
+		else:
+			status_ticked.emit(instance.data, instance.turns_remaining)
+	if expired.is_empty():
+		return
+	var stats_changed := false
+	for instance in expired:
+		_active_statuses.erase(instance)
+		_unwire_status_subscriptions(instance)
+		if instance.data.on_expire != null:
+			(instance.data.on_expire as Effect).apply(instance.source, self)
+		if not instance.data.stat_modifiers.is_empty():
+			stats_changed = true
+		status_expired.emit(instance.data)
+	if stats_changed:
+		_on_stat_modifiers_changed()
 
 
 ## Discharge every burst status (burn) at the start of the bearer's turn, before it acts.

@@ -46,6 +46,8 @@ func _ready() -> void:
 func take_turn() -> void:
 	if is_dead:
 		return
+	# Last round's buffs (e.g. a guard's DEF) wear off before it acts again.
+	expire_turn_start_statuses()
 	# Burn discharges before the enemy acts. Awaiting yields control back to the turn loop;
 	# the one-shot turn_ended connection stays wired and _process still ends the turn.
 	await resolve_turn_start_bursts()

@@ -38,6 +38,14 @@ enum Persistence { COMBAT, PERSISTENT }
 # DoT. Contrast stack_decays (poison), which drains ONE stack per turn across many turns.
 @export var burst_on_turn_start: bool = false
 
+# Steady buff (stat buffs' signature): strength stays fixed while `duration` counts down at the
+# START of the bearer's turn (via Combatant.expire_turn_start_statuses) instead of at turn end, so
+# duration 1 covers the rest of this turn and the opponent's reply — a DEF/AGI buff still guards.
+# Re-applying REPLACES the live instance's data instead of bumping stacks (the applier, BuffEffect,
+# folds the old amount into the new data so same-stat buffs sum) and keeps the longer remaining
+# duration. `stack_decays` is ignored; duration -1 never expires.
+@export var expires_on_turn_start: bool = false
+
 @export var persistence: Persistence = Persistence.COMBAT
 
 # Shatter: while any active status has this set, the bearer's refresh_armor() is skipped,

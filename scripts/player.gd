@@ -395,6 +395,8 @@ func begin_turn() -> void:
 	# Round start: full dodge chance and a fresh armor buffer for the round ahead.
 	_dodge_streak = 0
 	_tick_cooldowns()
+	# Last round's buffs wear off before the new armor buffer is computed.
+	expire_turn_start_statuses()
 	refresh_armor()
 	# Burn (if an enemy inflicted it) discharges at the start of the player's turn too.
 	resolve_turn_start_bursts()
