@@ -198,6 +198,11 @@
 					"value_type": "Effect"
 				},
 				{
+					"element_type": "PowerData",
+					"name": "powers",
+					"type": "Array"
+				},
+				{
 					"name": "lineage_id",
 					"type": "StringName"
 				}
@@ -1059,6 +1064,82 @@
 			],
 			"script": "res://scripts/power_buff_effect.gd"
 		},
+		"PowerData": {
+			"extends": "ActionData",
+			"properties": [
+				{
+					"name": "power",
+					"type": "float"
+				},
+				{
+					"name": "display_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"All Enemies": 1,
+						"Self": 2,
+						"Single Enemy": 0
+					},
+					"name": "target_mode",
+					"type": "enum"
+				},
+				{
+					"name": "cooldown",
+					"type": "int"
+				},
+				{
+					"element_type": "Effect",
+					"name": "effects",
+					"type": "Array"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "sound",
+					"resource_type": "AudioStream",
+					"type": "Resource"
+				}
+			],
+			"script": "res://scripts/power_data.gd"
+		},
+		"PowerRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "power",
+					"resource_type": "PowerData",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/power_rider.gd"
+		},
 		"ProcDef": {
 			"extends": "",
 			"properties": [
@@ -1868,6 +1949,7 @@
 		"player_healed",
 		"enemy_damaged",
 		"enemy_died",
-		"consumable_used"
+		"consumable_used",
+		"player_power_used"
 	]
 }

@@ -52,11 +52,12 @@ signal continue_requested
 @onready var _player_damage_origin: Control = $CombatHUD/PlayerDamageSpawnpoint
 @onready var _spell_spend_origin: Control = $CombatHUD/SpellSpendNumber
 @onready var _action_menu: Control = $CombatHUD/ActionMenu
-# Dual-action bar: one button group per hand plus an explicit End Turn. Built in the
+# Action bar: one button group per action slot (mainhand, offhand, power) plus an explicit End Turn. Built in the
 # scene under ActionMenu; if absent (scene not yet updated), _ensure_action_nodes()
 # creates a usable fallback so combat still works.
 @onready var _mainhand_actions: HBoxContainer = get_node_or_null("CombatHUD/ActionMenu/MainhandActions")
 @onready var _offhand_actions: HBoxContainer = get_node_or_null("CombatHUD/ActionMenu/OffhandActions")
+@onready var _power_actions: HBoxContainer = get_node_or_null("CombatHUD/ActionMenu/PowerActions")
 @onready var _end_turn_button: Button = get_node_or_null("CombatHUD/ActionMenu/EndTurnButton")
 @onready var _consumable_belt: ConsumableBeltUI = $ConsumableBelt
 @onready var _combat_log: CombatLog = $CombatHUD/CombatLog
@@ -85,12 +86,13 @@ const DAMAGE_NUMBER_SCENE := preload("res://scenes/damage_number.tscn")
 
 var _enemy_bars: Dictionary = {}
 # Action-bar gating. A button is enabled iff it's the player's turn, weapons aren't
-# sheathed, that hand isn't spent, and (for spells) it's affordable.
+# sheathed, that action slot isn't spent, and (for spells) it's affordable.
 var _sheathed: bool = true
 var _is_player_turn: bool = false
 var _mh_used: bool = false
 var _oh_used: bool = false
 var _oh_locked: bool = false
+var _pw_used: bool = false
 var _action_mana: float = 0.0
 var _player_status_label: Label = null
 # Source combatant (the player) for evaluating action-button damage/status preview tooltips.
@@ -167,13 +169,15 @@ func _ready() -> void:
 # --- Action Bar (dual-action) ---
 
 ## Creates fallback action-bar nodes if the scene doesn't provide them yet. Once the
-## CombatHUD scene defines MainhandActions / OffhandActions / EndTurnButton under
+## CombatHUD scene defines MainhandActions / OffhandActions / PowerActions / EndTurnButton under
 ## ActionMenu, these are used instead and this is a no-op.
 func _ensure_action_nodes() -> void:
 	if _mainhand_actions == null:
 		_mainhand_actions = _make_action_row("MainhandActions", -120.0)
 	if _offhand_actions == null:
 		_offhand_actions = _make_action_row("OffhandActions", -82.0)
+	if _power_actions == null:
+		_power_actions = _make_action_row("PowerActions", -158.0)
 	if _end_turn_button == null:
 		var btn := Button.new()
 		btn.name = "EndTurnButton"
@@ -507,35 +511,39 @@ func rebuild_action_buttons(
 	offhand_attacks: Array, offhand_spells: Array,
 	current_mana: float,
 	mainhand_used: bool, offhand_used: bool, offhand_locked: bool,
-	mainhand_cooldowns: Dictionary = {}, offhand_cooldowns: Dictionary = {}
+	mainhand_cooldowns: Dictionary = {}, offhand_cooldowns: Dictionary = {},
+	powers: Array = [], power_used: bool = true, power_cooldowns: Dictionary = {}
 ) -> void:
 	_action_mana = current_mana
 	_mh_used = mainhand_used
 	_oh_used = offhand_used
 	_oh_locked = offhand_locked
-	_populate_hand_group(_mainhand_actions, Player.ActionSlot.MAINHAND, mainhand_attacks, mainhand_spells, mainhand_cooldowns)
-	_populate_hand_group(_offhand_actions, Player.ActionSlot.OFFHAND, offhand_attacks, offhand_spells, offhand_cooldowns)
+	_pw_used = power_used
+	_populate_action_group(_mainhand_actions, Player.ActionSlot.MAINHAND, mainhand_attacks + mainhand_spells, mainhand_cooldowns)
+	_populate_action_group(_offhand_actions, Player.ActionSlot.OFFHAND, offhand_attacks + offhand_spells, offhand_cooldowns)
 	# The offhand row hides entirely when the hand offers nothing (e.g. a two-hander that
 	# locks the offhand and grants no supporting action).
 	_offhand_actions.visible = _offhand_actions.get_child_count() > 0
+	# The power row hides when nothing grants a power.
+	_populate_action_group(_power_actions, Player.ActionSlot.POWER, powers, power_cooldowns)
+	_power_actions.visible = not powers.is_empty()
 	_apply_action_states()
 
 
-func _populate_hand_group(group: HBoxContainer, action_slot: int, attacks: Array, spells: Array, cooldowns: Dictionary = {}) -> void:
+## Rebuilds one action slot's button group from its ActionData list (attacks, spells or powers).
+## Only spells carry a mana cost badge.
+func _populate_action_group(group: HBoxContainer, action_slot: int, actions: Array, cooldowns: Dictionary = {}) -> void:
 	if group == null:
 		return
 	for child in group.get_children():
 		child.queue_free()
-	for atk_res in attacks:
-		var atk := atk_res as AttackData
-		if atk != null:
-			var atk_cd: int = cooldowns.get(atk.display_name, 0)
-			_add_action_button(group, action_slot, atk.display_name, 0.0, atk_cd, _build_action_tooltip(atk, atk.display_name, atk.target_mode, atk.description, atk_cd))
-	for spell_res in spells:
-		var spell := spell_res as SpellData
-		if spell != null:
-			var spell_cd: int = cooldowns.get(spell.display_name, 0)
-			_add_action_button(group, action_slot, spell.display_name, spell.mana_cost, spell_cd, _build_action_tooltip(spell, spell.display_name, spell.target_mode, spell.description, spell_cd))
+	for action_res in actions:
+		var action := action_res as ActionData
+		if action == null:
+			continue
+		var cost := (action as SpellData).mana_cost if action is SpellData else 0.0
+		var cd: int = cooldowns.get(action.display_name, 0)
+		_add_action_button(group, action_slot, action.display_name, cost, cd, _build_action_tooltip(action, action.display_name, action.target_mode, action.description, cd))
 
 
 func _add_action_button(group: HBoxContainer, action_slot: int, action_name: String, cost: float, cooldown_remaining: int = 0, tooltip: String = "") -> void:
@@ -580,6 +588,7 @@ func _build_action_tooltip(action_data: Object, action_name: String, target_mode
 func _apply_action_states() -> void:
 	_apply_group_states(_mainhand_actions, _mh_used)
 	_apply_group_states(_offhand_actions, _oh_used)
+	_apply_group_states(_power_actions, _pw_used)
 	if _end_turn_button != null:
 		_end_turn_button.disabled = not (_is_player_turn and not _sheathed)
 
@@ -597,7 +606,7 @@ func _apply_group_states(group: HBoxContainer, slot_used: bool) -> void:
 
 func set_targeting_action(action_slot: int, action_name: String) -> void:
 	var targeting := action_name != ""
-	for group in [_mainhand_actions, _offhand_actions]:
+	for group in [_mainhand_actions, _offhand_actions, _power_actions]:
 		if group == null:
 			continue
 		for child in group.get_children():

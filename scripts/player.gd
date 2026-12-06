@@ -29,6 +29,9 @@ signal mana_spent(amount: float)
 signal mana_restored(amount: float)
 signal cast_performed(spell: SpellData, targets: Array)
 signal cast_hit(spell: SpellData, targets: Array)
+## A power resolved against its targets. Powers have no weapon scene, so this fires immediately on
+## use; game.gd applies the effects (mirrors cast_hit).
+signal power_hit(power: PowerData, targets: Array)
 signal learned_spells_changed(spells: Array)
 signal prepared_spells_changed(spells: Array)
 signal prep_slots_changed(new_size: int)
@@ -67,9 +70,9 @@ enum State { IDLE, DEAD }
 # --- Action slots (multi-action combat) ---
 # Each action slot is independently gated: one action per slot per round. The two hands map
 # to equipment slots (mainhand = WEAPON, offhand = OFFHAND) and derive their action group
-# from the item they hold (see _rebuild_slot_actions). Actions never end the turn — only
-# end_turn() does.
-enum ActionSlot { MAINHAND, OFFHAND }
+# from the item they hold; POWER holds every power granted by blessings and PowerRiders (see
+# _rebuild_slot_actions). Actions never end the turn — only end_turn() does.
+enum ActionSlot { MAINHAND, OFFHAND, POWER }
 
 var _state: State = State.IDLE
 var max_health: float = 0.0
@@ -91,7 +94,7 @@ var pending_growth_bonuses: Dictionary = {}
 var is_dead: bool = false
 var mana_regen: float = 0.0
 var mana_on_kill: float = 0.0
-var _used_slots := { ActionSlot.MAINHAND: false, ActionSlot.OFFHAND: false }  # slot -> spent this round
+var _used_slots := { ActionSlot.MAINHAND: false, ActionSlot.OFFHAND: false, ActionSlot.POWER: false }  # slot -> spent this round
 var _action_resolving: bool = false   # one action in flight; blocks a second until it resolves
 var _pending_action_slot: ActionSlot = ActionSlot.MAINHAND
 var _attack_animation_pending: bool = false
@@ -118,6 +121,8 @@ var _prepared_spells: Array[SpellData] = []
 var _innate_spell_names: Array[String] = []
 var _pending_spell: SpellData = null
 var _pending_spell_targets: Array = []
+var _pending_power: PowerData = null
+var _pending_power_targets: Array = []
 var _game: Game = null
 var _blessings: Array[BlessingData] = []
 var _blessing_subs: Dictionary = {}  # BlessingData -> Subscription
@@ -149,12 +154,14 @@ const _FISTS: WeaponData = preload("res://resources/equipment/weapons/fists.tres
 # offhand "Punch" never collide. Register via register_action(name, callable, action_slot);
 # call via execute_action(action_slot, name). _slot_attacks / _slot_spells hold the source
 # resources so game.gd can build buttons and resolve names without re-deriving.
-var _slot_actions := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {} }
-var _slot_attacks := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [] }   # action slot -> Array[AttackData]
-var _slot_spells := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [] }    # action slot -> Array[SpellData]
+var _slot_actions := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {}, ActionSlot.POWER: {} }
+# POWER keeps empty attack/spell lists so slot lookups stay uniform; its actions live in _powers.
+var _slot_attacks := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [], ActionSlot.POWER: [] }   # slot -> Array[AttackData]
+var _slot_spells := { ActionSlot.MAINHAND: [], ActionSlot.OFFHAND: [], ActionSlot.POWER: [] }    # slot -> Array[SpellData]
+var _powers: Array[PowerData] = []   # the POWER slot's source list (blessings + PowerRiders)
 # Live per-action cooldowns: action slot -> {action_name: turns_remaining}. Seeded on use from
 # the source resource's `cooldown`, decremented once per player turn in begin_turn().
-var _cooldowns := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {} }
+var _cooldowns := { ActionSlot.MAINHAND: {}, ActionSlot.OFFHAND: {}, ActionSlot.POWER: {} }
 
 
 func _ready() -> void:
@@ -207,12 +214,7 @@ func reset_run_state() -> void:
 	for bd in _blessings.duplicate():
 		remove_blessing(bd)
 	_active_statuses.clear()
-	_slot_actions[ActionSlot.MAINHAND].clear()
-	_slot_actions[ActionSlot.OFFHAND].clear()
-	_slot_attacks[ActionSlot.MAINHAND] = []
-	_slot_attacks[ActionSlot.OFFHAND] = []
-	_slot_spells[ActionSlot.MAINHAND] = []
-	_slot_spells[ActionSlot.OFFHAND] = []
+	_clear_slot_registries()
 	_learned_spells.clear()
 	_prepared_spells.clear()
 	_innate_spell_names.clear()
@@ -225,6 +227,8 @@ func reset_run_state() -> void:
 	_in_flight_spell_targets = []
 	_pending_spell = null
 	_pending_spell_targets = []
+	_pending_power = null
+	_pending_power_targets = []
 	for action_slot in _cooldowns:
 		_cooldowns[action_slot].clear()
 		_used_slots[action_slot] = false
@@ -331,6 +335,8 @@ func get_next_tier() -> BlessingData:
 
 func add_blessing(data: BlessingData) -> void:
 	_blessings.append(data)
+	if not data.powers.is_empty():
+		_rebuild_slot_actions()
 	if _game == null or data.subscriptions.is_empty():
 		return
 	var sub := Subscription.new()
@@ -345,6 +351,8 @@ func add_blessing(data: BlessingData) -> void:
 
 func remove_blessing(data: BlessingData) -> void:
 	_blessings.erase(data)
+	if not data.powers.is_empty():
+		_rebuild_slot_actions()
 	if _blessing_subs.has(data):
 		(_blessing_subs[data] as Subscription).clear_all()
 		_blessing_subs.erase(data)
@@ -373,6 +381,7 @@ func unregister_action(action_name: String, action_slot: ActionSlot = ActionSlot
 func begin_turn() -> void:
 	_used_slots[ActionSlot.MAINHAND] = false
 	_used_slots[ActionSlot.OFFHAND] = _offhand_has_no_action()
+	_used_slots[ActionSlot.POWER] = _powers.is_empty()
 	_action_resolving = false
 	# Round start: full dodge chance and a fresh armor buffer for the round ahead.
 	_dodge_streak = 0
@@ -420,6 +429,19 @@ func get_slot_attacks(action_slot: ActionSlot) -> Array:
 
 func get_slot_spells(action_slot: ActionSlot) -> Array:
 	return _slot_spells[action_slot]
+
+
+## Every power currently granted (blessings + PowerRiders) — the POWER slot's action group.
+func get_powers() -> Array[PowerData]:
+	return _powers
+
+
+## The granted power with this display name, or null.
+func find_power(action_name: String) -> PowerData:
+	for p in _powers:
+		if p.display_name == action_name:
+			return p
+	return null
 
 
 ## Weapon-anatomy variables for evaluating an attack's damage expressions: the effective power
@@ -474,6 +496,20 @@ func spell_context_for(spell: SpellData) -> Dictionary:
 	}
 
 
+## Damage-expression variables for a power. Powers are flat-authored like spells: `power` is the
+## authored value plus any flat power buff, with no stat term (scale/scaling = 0) and neutral coeff.
+func power_context_for(p: PowerData) -> Dictionary:
+	if p == null:
+		return {}
+	return {
+		"power": p.power + get_power_add(),
+		"scaling": 0.0,
+		"scale": 0.0,
+		"scale_stat": -1,  # no scaling stat; keeps the preview label from naming one
+		"coeff": 1.0,
+	}
+
+
 ## Builds the weapon-anatomy context dict from resolved power/scaling and a scaling stat, binding
 ## the neutral `scale` var to that stat's live effective value. Callers add `coeff` per attack.
 func _weapon_context_from(power: float, scaling: float, scale_stat: Enums.Stat) -> Dictionary:
@@ -503,7 +539,7 @@ func execute_action(action_slot: ActionSlot, action_name: String) -> void:
 		return
 	if not _slot_actions[action_slot].has(action_name):
 		return
-	print("[PLAYER] Action (%s): %s" % ["main" if action_slot == ActionSlot.MAINHAND else "off", action_name])
+	print("[PLAYER] Action (%s): %s" % [ActionSlot.keys()[action_slot].to_lower(), action_name])
 	_pending_action_slot = action_slot
 	_slot_actions[action_slot][action_name].call()
 	_action_resolving = true
@@ -513,8 +549,11 @@ func execute_action(action_slot: ActionSlot, action_name: String) -> void:
 		_cooldowns[action_slot][action_name] = cd
 
 
-## Returns the authored cooldown of the named action in this hand (0 if none).
+## Returns the authored cooldown of the named action in this action slot (0 if none).
 func _action_base_cooldown(action_slot: ActionSlot, action_name: String) -> int:
+	if action_slot == ActionSlot.POWER:
+		var p := find_power(action_name)
+		return p.cooldown if p != null else 0
 	for atk in _slot_attacks[action_slot]:
 		if atk != null and atk.display_name == action_name:
 			return atk.cooldown
@@ -950,6 +989,24 @@ func set_pending_spell_payload(spell: SpellData, targets: Array) -> void:
 	_pending_spell_targets = targets
 
 
+func set_pending_power_payload(p: PowerData, targets: Array) -> void:
+	_pending_power = p
+	_pending_power_targets = targets
+
+
+## Powers have no weapon scene to animate, so the hit resolves immediately.
+func _do_power() -> void:
+	var p := _pending_power
+	var targets := _pending_power_targets.duplicate()
+	_pending_power = null
+	_pending_power_targets = []
+	if p == null:
+		push_warning("[PLAYER] _do_power() called with no pending payload")
+		return
+	print("  Player uses power: %s" % p.display_name)
+	power_hit.emit(p, targets)
+
+
 func _do_cast() -> void:
 	var spell := _pending_spell
 	var targets := _pending_spell_targets.duplicate()
@@ -1028,16 +1085,37 @@ func refresh_slot_actions() -> void:
 
 
 func _rebuild_slot_actions() -> void:
-	_slot_actions[ActionSlot.MAINHAND].clear()
-	_slot_actions[ActionSlot.OFFHAND].clear()
-	_slot_attacks[ActionSlot.MAINHAND] = []
-	_slot_attacks[ActionSlot.OFFHAND] = []
-	_slot_spells[ActionSlot.MAINHAND] = []
-	_slot_spells[ActionSlot.OFFHAND] = []
+	_clear_slot_registries()
 	_rebuild_innate_spell_names()
 	_build_hand_actions(ActionSlot.MAINHAND, Enums.Slot.WEAPON)
 	_build_hand_actions(ActionSlot.OFFHAND, Enums.Slot.OFFHAND)
+	_build_power_actions()
 	slot_actions_changed.emit()
+
+
+func _clear_slot_registries() -> void:
+	for action_slot in _slot_actions:
+		_slot_actions[action_slot].clear()
+	for action_slot in _slot_attacks:
+		_slot_attacks[action_slot] = []
+		_slot_spells[action_slot] = []
+	_powers = []
+
+
+## Populates the POWER slot from every held blessing's `powers` and every equipped item's
+## PowerRiders. The registry is keyed by name, so a power granted twice registers once.
+func _build_power_actions() -> void:
+	var sources: Array = []
+	for blessing in _blessings:
+		sources.append_array(blessing.powers)
+	for inst in _inventory.get_all_equipped_instances():
+		sources.append_array(inst.granted_powers())
+	for p in sources:
+		var power_data := p as PowerData
+		if power_data == null or _slot_actions[ActionSlot.POWER].has(power_data.display_name):
+			continue
+		register_action(power_data.display_name, _do_power, ActionSlot.POWER)
+		_powers.append(power_data)
 
 
 ## Populates one hand from the item in its slot. Attacks come from the item's `attacks`;

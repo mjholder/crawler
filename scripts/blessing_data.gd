@@ -14,6 +14,10 @@ extends Resource
 # the owner, never enemies. Use equipment proc_effects for hostile-target procs.
 @export var subscriptions: Dictionary = {}
 
+# Powers this blessing grants to the player's Power action slot while held. Saint tiers are
+# BlessingData too, so a patron saint's powers swap on ascension.
+@export var powers: Array[PowerData] = []
+
 # Ties a blessing to a PatronSaintData lineage. Empty for ordinary blessings.
 # Saint tiers share their saint's lineage_id so the runtime can identify and
 # swap the active saint tier during shrine ascension.

@@ -32,6 +32,9 @@
   "SpellData": {
     "effects": { "element_type": "Effect" }
   },
+  "PowerData": {
+    "effects": { "element_type": "Effect" }
+  },
   "PlayerClassData": {
     "growth_rates": { "key_type": "Enums.Stat", "value_type": "float" },
     "starting_equipped": { "key_type": "Enums.Slot", "value_type": "EquipmentData" },
@@ -48,7 +51,8 @@
   },
   "BlessingData": {
     "stat_modifiers": { "key_type": "Enums.Stat", "value_type": "float" },
-    "subscriptions": { "key_type": "StringName", "value_type": "Effect" }
+    "subscriptions": { "key_type": "StringName", "value_type": "Effect" },
+    "powers": { "element_type": "PowerData" }
   },
   "BackgroundData": {
     "stat_modifiers": { "key_type": "Enums.Stat", "value_type": "float" },

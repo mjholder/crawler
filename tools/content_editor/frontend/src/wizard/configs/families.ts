@@ -52,6 +52,7 @@ export const riderConfig: WizardConfig = {
     { cls: "StackBonusRider", label: "Stack bonus", hint: "+N status stacks — longer DoT" },
     { cls: "PotencyRider", label: "Potency", hint: "+N per-stack tick damage — harder DoT" },
     { cls: "InnateSpellRider", label: "Innate spell", hint: "Grants a spell" },
+    { cls: "PowerRider", label: "Power", hint: "Grants a power (third action slot)" },
   ],
   nameField: "rider_name",
   gdDefaults: (cls) => ({
@@ -71,11 +72,13 @@ export const riderConfig: WizardConfig = {
       title: "Effect",
       fields: cls === "StackBonusRider" ? ["bonus_stacks"]
         : cls === "PotencyRider" ? ["potency_bonus"]
+        : cls === "PowerRider" ? ["power"]
         : ["spell"],
-      required: cls === "InnateSpellRider" ? ["spell"] : [],
+      required: cls === "InnateSpellRider" ? ["spell"] : cls === "PowerRider" ? ["power"] : [],
       validate: (d) => {
+        if (cls === "InnateSpellRider" || cls === "PowerRider") return null;
         const n = Number(d.bonus_stacks ?? d.potency_bonus ?? 1);
-        return cls !== "InnateSpellRider" && n < 1 ? "Bonus must be at least 1" : null;
+        return n < 1 ? "Bonus must be at least 1" : null;
       },
     },
   ],

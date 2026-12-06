@@ -18,6 +18,7 @@ const EXTRA_DIRS: Array<[string, string]> = [
   ["Effect", "res://resources/effects/"],
   ["RiderData", "res://resources/riders/"],
   ["SpellData", "res://resources/spells/"],
+  ["PowerData", "res://resources/powers/"],
   ["TomeData", "res://resources/tomes/"],
   ["ConsumableData", "res://resources/equipment/consumables/"],
 ];

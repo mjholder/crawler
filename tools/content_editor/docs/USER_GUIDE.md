@@ -30,11 +30,11 @@ here; `make guide-check` fails on any field without one.
 **Part 2 — Resource Reference**
 - [WeaponData](#weapondata)
 - [EquipmentData (Armor / Rings)](#equipmentdata)
-- [ActionData (shared by attacks and spells)](#actiondata)
+- [ActionData (shared by attacks, spells and powers)](#actiondata)
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
 - [TagData](#tagdata)
-- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider](#riderdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider](#riderdata)
 - [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
@@ -48,6 +48,7 @@ here; `make guide-check` fails on any field without one.
 - [EnemyMoveData](#enemymovedata)
 - [EnemyPatternData](#enemypatterndata)
 - [SpellData](#spelldata)
+- [PowerData](#powerdata)
 - [TomeData](#tomedata)
 - [DialogueData](#dialoguedata)
 - [Event wrapper types](#event-wrapper-types)
@@ -501,8 +502,9 @@ pieces all extend this.
 
 ### ActionData
 
-The shared base of everything the player can *do* on a turn: [AttackData](#attackdata)
-and [SpellData](#spelldata) both extend it, so these fields appear on both forms.
+The shared base of everything the player can *do* on a turn: [AttackData](#attackdata),
+[SpellData](#spelldata) and [PowerData](#powerdata) all extend it, so these fields appear on
+every one of those forms.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
@@ -614,6 +616,12 @@ Every rider has these base fields:
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `spell` | A spell castable from the hand holding this item without using a prep slot. | Resource picker (`SpellData`) | `magic_missile.tres` |
+
+#### PowerRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `power` | A power added to the player's Power action slot while this item is equipped (any slot or ring). | Resource picker (`PowerData`) | `smite.tres` |
 
 ---
 
@@ -901,6 +909,7 @@ and remain active for the entire run.
 | `stat_modifiers` | Flat stat bonuses active for the whole run. | Stat-dict editor | `DEFENSE +10` |
 | `subscriptions` | Signal → Effect bindings. Each entry fires `effect.apply(player, player)` when the named game signal fires. Use this for reactive procs (on-kill regen, on-hit counter, etc.). Always self-targeted. | Raw JSON fallback | `{ "enemy_died": <HealEffect> }` |
 | `lineage_id` | Leave empty for ordinary blessings. Patron-saint tiers share their saint's `lineage_id` so the game can swap tiers at a shrine. | StringName | `&"ambush"` |
+| `powers` | Powers added to the player's Power action slot while the blessing is held. On a saint tier, they swap out when the saint ascends. | Array of `PowerData` refs | `[smite.tres]` |
 
 Note: `subscriptions` currently uses the raw JSON widget because it is a mixed-
 type Dictionary. Edit it carefully; the key is a signal name string and the
@@ -979,6 +988,20 @@ A castable spell. Spells are learned from tomes and prepared into active slots. 
 |---|---|---|---|
 | `mana_cost` | Mana consumed on cast. | Float | `5.0` |
 | `power` | The spell's flat damage number — the `power` variable in its effects. Spells have no stat scaling, so this *is* the damage. | Float | `12.0` |
+
+---
+
+### PowerData
+
+A power: the action in the player's third per-round action slot, next to the two hands. Powers
+come from blessings (`BlessingData.powers`, including patron saint tiers) or from a rare+ item's
+[PowerRider](#powerrider). The player can use one power per round, and each power also has its own
+`cooldown`. Powers cost no mana. Extends [ActionData](#actiondata) (name, target, cooldown,
+effects, icon, sound) and adds:
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `power` | The power's flat damage number — the `power` variable in its effects. Powers have no stat scaling, so this *is* the damage. | Float | `20.0` |
 
 ---
 

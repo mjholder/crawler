@@ -51,6 +51,7 @@ signal player_healed(amount: float)
 signal enemy_damaged(enemy: Enemy, amount: float)
 signal enemy_died(enemy: Enemy)
 signal consumable_used(data: ConsumableData)
+signal player_power_used(power: PowerData)
 
 # --- Music ---
 
@@ -78,6 +79,7 @@ var _targeting_action: String = ""
 var _targeting_action_slot: Player.ActionSlot = Player.ActionSlot.MAINHAND
 var _targeting_attack: AttackData = null
 var _targeting_spell: SpellData = null
+var _targeting_power: PowerData = null
 var _targeting_candidates: Array = []
 var _targeting_index: int = 0
 var _target_indicators: Array = []
@@ -191,7 +193,9 @@ func _on_action_requested(action_slot: int, action_name: String) -> void:
 	if player.get_cooldown_remaining(action_slot, action_name) > 0:
 		_gui.show_status("On cooldown")
 		return
-	# Resolve the name within the requesting hand's own action list.
+	# Resolve the name within the requesting slot's own action list.
+	if action_slot == Player.ActionSlot.POWER:
+		_targeting_power = player.find_power(action_name)
 	for atk_res in player.get_slot_attacks(action_slot):
 		var atk := atk_res as AttackData
 		if atk != null and atk.display_name == action_name:
@@ -207,7 +211,7 @@ func _on_action_requested(action_slot: int, action_name: String) -> void:
 					return
 				_targeting_spell = spell
 				break
-	if _targeting_attack == null and _targeting_spell == null:
+	if _targeting_attack == null and _targeting_spell == null and _targeting_power == null:
 		return
 	_targeting_action = action_name
 	_targeting_action_slot = action_slot
@@ -216,6 +220,7 @@ func _on_action_requested(action_slot: int, action_name: String) -> void:
 		_targeting_action = ""
 		_targeting_attack = null
 		_targeting_spell = null
+		_targeting_power = null
 		return
 	_targeting_index = 0
 	_show_targeting_visuals()
@@ -227,18 +232,22 @@ func _active_target_mode() -> ActionData.TargetMode:
 		return _targeting_attack.target_mode
 	if _targeting_spell != null:
 		return _targeting_spell.target_mode
+	if _targeting_power != null:
+		return _targeting_power.target_mode
 	return ActionData.TargetMode.SINGLE_ENEMY
 
 
-## The AttackData or SpellData currently being aimed, whichever is set (for the damage preview).
+## The AttackData, SpellData or PowerData currently being aimed, whichever is set (for the damage preview).
 func _active_action_data() -> Object:
 	if _targeting_attack != null:
 		return _targeting_attack
-	return _targeting_spell
+	if _targeting_spell != null:
+		return _targeting_spell
+	return _targeting_power
 
 
 func _confirm_targeting() -> void:
-	if _targeting_attack == null and _targeting_spell == null:
+	if _targeting_attack == null and _targeting_spell == null and _targeting_power == null:
 		return
 	var targets: Array = []
 	match _active_target_mode():
@@ -272,6 +281,10 @@ func _confirm_targeting() -> void:
 		var confirmed_spell := _targeting_spell
 		_targeting_spell = null
 		player.set_pending_spell_payload(confirmed_spell, targets)
+	elif _targeting_power != null:
+		var confirmed_power := _targeting_power
+		_targeting_power = null
+		player.set_pending_power_payload(confirmed_power, targets)
 	player.execute_action(confirmed_action_slot, confirmed_action)
 
 
@@ -283,6 +296,7 @@ func _cancel_targeting() -> void:
 	_targeting_action = ""
 	_targeting_attack = null
 	_targeting_spell = null
+	_targeting_power = null
 	_targeting_candidates = []
 	_targeting_index = 0
 
@@ -429,6 +443,7 @@ func set_player(p: Player) -> void:
 	player.stats_changed.connect(_on_player_stats_changed)
 	player.attack_hit.connect(_on_player_attack_hit)
 	player.cast_hit.connect(_on_player_cast_hit)
+	player.power_hit.connect(_on_player_power_hit)
 	player.slot_actions_changed.connect(_on_player_slot_actions_changed)
 	player.action_resolved.connect(_on_player_action_resolved)
 	player.mana_spent.connect(_on_player_mana_spent)
@@ -566,7 +581,9 @@ func _refresh_action_bar() -> void:
 		player.mana,
 		player.is_slot_used(Player.ActionSlot.MAINHAND), player.is_slot_used(Player.ActionSlot.OFFHAND),
 		player.is_offhand_locked(),
-		player.get_slot_cooldowns(Player.ActionSlot.MAINHAND), player.get_slot_cooldowns(Player.ActionSlot.OFFHAND))
+		player.get_slot_cooldowns(Player.ActionSlot.MAINHAND), player.get_slot_cooldowns(Player.ActionSlot.OFFHAND),
+		player.get_powers(), player.is_slot_used(Player.ActionSlot.POWER),
+		player.get_slot_cooldowns(Player.ActionSlot.POWER))
 
 
 func _on_player_cast_hit(spell: SpellData, targets: Array) -> void:
@@ -583,6 +600,22 @@ func _on_player_cast_hit(spell: SpellData, targets: Array) -> void:
 		Hit.resolve(spell.effects, player, target, crit_mult, spell_ctx)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [spell.display_name, (target as Enemy).enemy_name])
+
+
+func _on_player_power_hit(p: PowerData, targets: Array) -> void:
+	player_power_used.emit(p)
+	# Power-anatomy context (flat `power`, no stat term), same for every target — resolve it once.
+	var power_ctx := player.power_context_for(p)
+	for target in targets:
+		if target == null:
+			continue
+		if target is Enemy and (target as Enemy).is_dead:
+			continue
+		# One crit roll per target governs the whole power — damage and stacks double together.
+		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
+		Hit.resolve(p.effects, player, target, crit_mult, power_ctx)
+		if target is Enemy:
+			print("[PLAYER] %s on %s" % [p.display_name, (target as Enemy).enemy_name])
 
 
 func _on_player_mana_spent(amount: float) -> void:

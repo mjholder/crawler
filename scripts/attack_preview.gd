@@ -35,7 +35,7 @@ const _ENUM_ABBR := {
 }
 
 
-## Builds a preview for an AttackData or SpellData (both expose `effects`) evaluated against
+## Builds a preview for an AttackData, SpellData or PowerData (all expose `effects`) evaluated against
 ## `source` (the acting combatant node — normally the player).
 static func compute(action: Object, source: Node) -> AttackPreview:
 	var preview := AttackPreview.new()
@@ -45,13 +45,16 @@ static func compute(action: Object, source: Node) -> AttackPreview:
 	if effects == null:
 		return preview
 	# Anatomy context so previewed damage matches the real hit. Weapon attacks resolve the acting
-	# weapon's power/scaling; spells resolve a flat `power` with no stat term (scale/scaling = 0).
+	# weapon's power/scaling; spells and powers resolve a flat `power` with no stat term
+	# (scale/scaling = 0).
 	# Both feed the same uniform form "power * coeff + scale * scaling".
 	var context: Dictionary = {}
 	if action is AttackData and source != null and source.has_method("weapon_context_for"):
 		context = source.weapon_context_for(action)
 	elif action is SpellData and source != null and source.has_method("spell_context_for"):
 		context = source.spell_context_for(action)
+	elif action is PowerData and source != null and source.has_method("power_context_for"):
+		context = source.power_context_for(action)
 	var eval := StatExprEval.new()
 	for effect in effects:
 		preview._append_effect(effect, eval, source, context)

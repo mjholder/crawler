@@ -168,6 +168,17 @@ func granted_innate_spells() -> Array:
 	return out
 
 
+## Powers granted to the player's Power action slot while this item is equipped (from PowerRider).
+func granted_powers() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is PowerRider:
+			var power := (rider as PowerRider).power
+			if power != null:
+				out.append(power)
+	return out
+
+
 # --- Attack training (town Trainer) ---
 
 ## The rarity tier `chain` has been trained to on this instance — its base tier when untrained.

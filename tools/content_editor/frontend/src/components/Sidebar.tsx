@@ -44,6 +44,7 @@ const TOC: Array<{ heading: string; items: Array<{ label: string; anchor: string
       { label: "ShopData", anchor: "shopdata" },
       { label: "BlessingData", anchor: "blessingdata" },
       { label: "SpellData", anchor: "spelldata" },
+      { label: "PowerData", anchor: "powerdata" },
       { label: "TomeData", anchor: "tomedata" },
       { label: "DialogueData", anchor: "dialoguedata" },
       { label: "Event Wrappers", anchor: "event-wrapper-types" },
