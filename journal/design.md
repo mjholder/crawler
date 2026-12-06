@@ -19,6 +19,16 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Temporary HP is a combat-scoped pool between armor and health
+
+**Decision:** The player has a `temp_hp` pool. Damage drains the armor buffer first, then temp HP, then health. Pierce and armor-bypassing DoT ticks skip armor but are still soaked by temp HP. Healing never restores it, it has no max, and it doesn't raise `max_health`. Repeat grants stack additively. It lasts until damage drains it or combat ends (`Player.reset_combat_state`). It is granted by `TempHpEffect` and is player-only for now. Signals: `temp_hp_changed` updates the HUD, which shows it as a `+N` suffix on the health label, and `temp_hp_absorbed` drives the combat log and the single gray "fully blocked" number.
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The Chain set's legendary torso power, Unyielding, is "20 temp HP". The first version used `BraceEffect` (+20 armor until the next round's refresh), but a one-round armor bump is a different promise from a shield that persists until it is broken.
+**Alternatives considered:** (a) Keep BraceEffect. It wears off at round start and does nothing against pierce or bleed ticks. (b) A status with a stack counter. Statuses tick and decay, and damage would need a hook into them anyway. (c) Take the larger of current and new temp HP instead of stacking (the 5e rule). That is simpler to balance but makes a second cast mostly wasted.
+**Rationale:** A separate field in the damage pipeline is the smallest thing that matches the rules. Putting it after armor keeps armor's per-round identity intact, and putting it before health means it soaks everything that would touch real HP.
+**Trade-offs / risks:** Additive stacking with a 2-turn cooldown lets a long fight bank temp HP. Watch this in playtests and switch to max() if it gets out of hand. Enemies don't support it yet. It isn't saved, which is fine while it's combat-scoped.
+
 ## Power is a third action slot; `Player.Hand` becomes `ActionSlot`
 
 **Decision:** The player gets a third independently gated per-round action, **Power**, next to the two hands. It is implemented as a third value of the per-slot action enum, now renamed from `Player.Hand` to `Player.ActionSlot { MAINHAND, OFFHAND, POWER }`. Registries, cooldowns, used flags (`_used_slots`), targeting and GUI rows are all keyed by it. Powers are a new `PowerData extends ActionData` with a flat authored `power` (resolved like spells, no stat term) and no mana cost. They are gated by one-per-round plus their own `cooldown`. They are granted by `BlessingData.powers` (so patron-saint tiers swap powers on ascension) and by a new `PowerRider` on equipped items (any slot or ring).

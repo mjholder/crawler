@@ -42,7 +42,7 @@ flowchart TD
     SM -->|save / load| RSD
 
     GUI -. "attack_requested<br/>node_selected<br/>continue_requested<br/>..." .-> Game
-    Player -. "turn_ended / damaged<br/>died / leveled_up / ..." .-> Game
+    Player -. "turn_ended / damaged<br/>died / leveled_up<br/>temp_hp_changed / ..." .-> Game
     Event -. event_complete .-> Game
     Enemy -. "damaged / died / death_finished<br/>turn_ended / attack / armor_changed" .-> Game
     Inventory -. "slot_changed<br/>bag_changed / ..." .-> GUI
@@ -493,6 +493,9 @@ classDiagram
     class BraceEffect {
         +String amount_expression
     }
+    class TempHpEffect {
+        +String amount_expression
+    }
     class HealEffect {
         +String heal_expression
     }
@@ -640,6 +643,7 @@ classDiagram
     Effect <|-- StatusEffect
     DamageEffect <|-- ChainDamageEffect
     Effect <|-- BraceEffect
+    Effect <|-- TempHpEffect
     DamageEffect <|-- BurstDamageEffect
     StatusEffect o-- StatusData
     Hit ..> Effect : resolves one action's effects per target (gated pass last)
