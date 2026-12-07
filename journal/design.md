@@ -19,6 +19,46 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Crit damage bonuses add to the multiplier and only touch damage
+
+**Decision:** Crit damage bonuses add to `Combatant.CRIT_MULTIPLIER` (2.0): `CritDamageRider.bonus` on gear and `StatusData.crit_damage_add` (per stack) on statuses, summed by `get_crit_damage_bonus()` (Player adds its riders). Only `DamageEffect._roll_damage` reads it, and only when `crit_mult > 1`. Status stacks and buffs keep using the raw `crit_mult`. Crit procs (`CritProcRider`) fire from `Game._apply_player_crit_procs` after each player `Hit.resolve` on a living enemy, for attacks, spells and powers alike, picking one random effect per rider.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** The Padded set adds +50% crit damage, +5% per dodge, and a random debuff on each crit.
+**Alternatives considered:** (a) Pass a bigger `crit_mult` into `Hit.resolve`. It would also raise crit status stacks (2.5 × 3 poison = 7) and BuffEffect amounts, which "crit damage" doesn't promise. (b) Multiplicative bonuses (2 × 1.5 = 3×). Bigger numbers, and the per-dodge +5% would compound. (c) Crit procs as a bus signal. No other reader needs it yet, and the three crit sites already sit in `Game`.
+**Rationale:** Additive bonuses read the way the notes say them ("+50%" on a 200% crit is 250%). Keeping it in the damage path means the bonus can't leak into stacks, and enemies (who have no bonus) are unaffected. Rolling the debuff where the crit is rolled keeps it per enemy, so an AOE crit on three enemies rolls three times.
+**Trade-offs / risks:** Stun is in the Padded pool, so a high-LCK wearer can lock enemies often. DoT ticks and uncritted effects never trigger procs. The damage preview stays non-crit, so it doesn't show the bonus.
+
+## Statuses can widen targeting and carry armor into the next round
+
+**Decision:** Three `StatusData` fields, all for the Scale set. `widens_to_all_enemies` (Hyperfocus) turns the player's SINGLE_ENEMY attacks and powers into ALL_ENEMIES. The one place that decides is `Player.effective_target_mode(action)`, which `Game` targets through and `Player._do_attack` checks. `armor_refresh_add` adds armor per stack at each `refresh_armor`; the new `BolsterEffect` (a `BraceEffect` subclass) adds armor now and applies such a status with stacks = amount, so a bonus granted on the enemy's turn lasts through the next enemy round. `outgoing_add_per_stack` makes `outgoing_attack_add` scale with stacks (Enrage). Two riders come with it: `AoeAttackProcRider` (effect on the wearer per all-enemies attack) and `MainhandAttackRider` (the mainhand twin of `OffhandAttackRider`).
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** Scale's legendaries need a power that makes "this round's attacks AOE", a torso reward for AOE attacks, a dodge bonus of 5 armor that outlasts the round, and a granted main-hand attack.
+**Alternatives considered:** (a) Hyperfocus as a status `Game` checks while building candidates. It would split the rule from the AOE proc, which also needs to know. (b) The dodge armor as a steady DEF buff for 2 turns plus a brace. It needs no new code, but +5 DEF also raises everything that scales with DEF and merges with other DEF buffs. (c) Enrage via `BuffEffect`'s summed steady status. `outgoing_attack_add` isn't a stat, so that path doesn't reach it.
+**Rationale:** One `effective_target_mode` keeps targeting, the AOE proc and any future reader in agreement. Putting the armor bonus on a named status (Adaptive Scales) leaves DEF and other statuses alone, and the normal end-of-turn tick gives exactly the lifetime the notes ask for: the refill after the dodge includes it, then it expires at the end of that player turn. Stack-scaling as a flag keeps Blunted's refresh-not-deepen behavior.
+**Trade-offs / risks:** Widening covers powers on purpose, so it stays generic if something later grants more than one power use per round. Today Hyperfocus spends the only power use, so in practice it widens the two hand attacks. The action tooltip still shows the authored target, not the widened one. Enrage applies to every `DamageEffect` roll the player makes (spells, powers, Parry counters), not only weapon attacks.
+
+## Lifecycle bus signals carry one Dictionary payload
+
+**Decision:** Every `game.gd` lifecycle bus signal has the same signature, `signal X(payload: Dictionary)`. Every handler is `func(payload: Dictionary)` and reads only the keys it needs. Keys are named the same way across signals: `enemy` (any enemy reference, including the `player_dodged` attacker), `amount`, `attack`, `targets`, `event`, `consumable`, `power`. Signals with nothing to report emit `{}`. The full key table is a comment above the signal declarations in `game.gd`.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** Godot does not drop extra signal arguments. Status `subscriptions`, blessing `subscriptions` and the equipment-proc fallback connect a handler to a signal chosen by name in data, so they can't know its arity. They used zero-argument lambdas, which errored on 13 of the 17 bus signals. Vampiric Pact and Ambush tier 3 (`enemy_died`) never healed.
+**Alternatives considered:** (a) Keep typed signals and adapt at connect time with `callable.unbind(arg_count)`, looking the count up from `get_signal_list()`. It fixes the error, but every payload-reading handler still has to know each signal's positional args. (b) Hand-write a handler per signal, as the equipment procs partly did. It doesn't scale with new signals.
+**Rationale:** One shape means any handler fits any bus signal, so a data-driven subscriber can't get the arity wrong. Shared key names (`enemy` everywhere) let a generic handler use the payload later, such as targeting the dead enemy, without per-signal code. Adding a key to a payload never breaks existing handlers.
+**Trade-offs / risks:** Payload keys aren't type-checked; a typo is a runtime null or a missing-key error, not a parse error. The key table in `game.gd` is the contract. `CombatEvent`'s own `enemy_turn_started/ended` signals and `Player`'s signals are not bus signals and keep typed args.
+
+## Dodges are a bus event that names the attacker
+
+**Decision:** `Game` gains a `player_dodged(attacker: Enemy)` lifecycle signal. It re-emits `Player.dodged` with `_acting_enemy`, which it records on `enemy_turn_started` and clears on `enemy_turn_ended`. `StatusData.on_dodge_effect` (Parry) is wired to it like `on_hit_effect` and hits the attacker. Equipment procs get a matching `player_dodged` branch. Wearer-side dodge reactions on armor are riders instead: `DodgeProcRider` (apply an effect to the wearer on each dodge) and `DodgeDecayRider` (soften the per-dodge chance cut, default 0.5). `BuffEffect` gains an optional `tag` so a fight-long stacking buff doesn't merge with short buffs on the same stat.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** The Studded set's legendaries all trigger on a dodge, and Parry needs to know *who* was dodged. `Player.take_damage` doesn't know its source, and `Player.dodged` carried nothing.
+**Alternatives considered:** (a) Pass the source through `take_damage`. It touches every damage path and every `DamageEffect`. (b) Have `Game._on_player_dodged` check player statuses for Parry directly. It works, but hides a reusable trigger from content. (c) Put the head/legs buffs on `proc_effects`. Armor has no `Equipment` node, so those procs never subscribe.
+**Rationale:** Enemies act one at a time, so the acting enemy is the attacker. Making the dodge a bus event lets statuses, blessings and weapon procs react to it the same way they react to hits. The buff tag fixes a real merge bug: a `-1` dodge buff merging into Sidestep's 1-turn +50 would have made the +50 permanent.
+**Trade-offs / risks:** `_acting_enemy` is null outside an enemy turn, so a dodge then has no attacker (the Parry handler skips it). Generic zero-argument subscription handlers (status `subscriptions`, blessings, the equipment-proc fallback) error on any bus signal with arguments, `player_dodged` included. That is an existing bug, logged for later.
+
 ## Enemy moves carry a MoveType (physical or spell)
 
 **Decision:** A new `Enums.MoveType { PHYSICAL, SPELL }` and `EnemyMoveData.move_type` (default PHYSICAL). Defenses can key on it. The first is `SpellAbsorbRider`: in `Game._on_enemy_move_performed`, a SPELL move aimed at the player rolls `Player.roll_spell_absorb()` (rider chances add, capped at 1). On success the whole move is negated: no damage, no statuses, no `enemy_attack_hit`, so no reflect or retaliation procs. The player restores MP equal to the move's rolled `DamageEffect` damage, crit included and before armor, through `DamageEffect.roll_amount`. A companion `ManaCapacityRider` adds `spi_multiplier` to `mana_modifier` in `Player._recalculate_max_mana`.

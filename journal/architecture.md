@@ -194,7 +194,7 @@ classDiagram
 
 Three flows that cover the combat loop end-to-end. See [[detailed/game-flow.md]] and [[detailed/enemy-system.md]]. The **player turn** is **multi-action**: three independently-gated action slots (`Player.ActionSlot` — `MAINHAND` = WEAPON slot, `OFFHAND` = OFFHAND slot, `POWER` = every power granted by blessings and `PowerRider`s). Each action marks its slot used and emits `action_resolved(action_slot)` — it does **not** end the turn. Powers have no weapon scene: `_do_power` emits `power_hit` immediately and `Game._on_player_power_hit` resolves it like a cast (flat `power_context_for`), also emitting `player_power_used` on the bus. The mainhand action is still gated by the weapon's animation (its `attack_hit`/`cast_hit` waits for the sprite); offhand actions resolve immediately (v1, non-animating). The turn ends only when the player presses **End Turn** (`end_turn_requested` → `Player.end_turn()` → `turn_ended`), which is also where statuses tick. The **enemy turn** runs one enemy at a time from a queue `CombatEvent` maintains. **Event completion** is the single exit point — `Game._on_event_complete` applies rewards and frees the event.
 
-`game.gd` also emits a **lifecycle signal bus** at each transition — `player_turn_started/ended`, `enemy_turn_started/ended(enemy)`, `event_started/completed(event)`, `combat_wave_started/completed`, `player_attack_hit`, `enemy_attack_hit`, `player_damaged/healed`, `enemy_damaged/died`, `consumable_used`, `player_power_used`. These are omitted from the flow below to keep it readable; they fire in parallel with the sequence shown. Statuses, blessings, and equipment procs will subscribe to them in later phases.
+`game.gd` also emits a **lifecycle signal bus** at each transition — `player_turn_started/ended`, `enemy_turn_started/ended`, `event_started/completed`, `combat_wave_started/completed`, `player_attack_hit`, `enemy_attack_hit`, `player_damaged/healed`, `enemy_damaged/died`, `consumable_used`, `player_power_used`, `player_dodged`. Every bus signal takes a single `payload: Dictionary` (keys such as `enemy`, `amount`, `attack`, `targets`, `event`; the table is above the declarations in `game.gd`), so any handler fits any signal. These are omitted from the flow below to keep it readable; they fire in parallel with the sequence shown. Statuses, blessings, and equipment procs will subscribe to them in later phases.
 
 ```mermaid
 sequenceDiagram
@@ -436,6 +436,9 @@ classDiagram
     class OffhandAttackRider {
         +AttackData attack
     }
+    class MainhandAttackRider {
+        +AttackData attack
+    }
     class StatusStackRider {
         +int bonus_stacks
     }
@@ -447,6 +450,21 @@ classDiagram
     }
     class SpellAbsorbRider {
         +float chance
+    }
+    class DodgeDecayRider {
+        +float decay
+    }
+    class DodgeProcRider {
+        +Effect effect
+    }
+    class AoeAttackProcRider {
+        +Effect effect
+    }
+    class CritDamageRider {
+        +float bonus
+    }
+    class CritProcRider {
+        +Effect[] effects
     }
     class TomeData {
         +SpellData spell
@@ -515,6 +533,9 @@ classDiagram
     class BraceEffect {
         +String amount_expression
     }
+    class BolsterEffect {
+        +StatusData status_data
+    }
     class TempHpEffect {
         +String amount_expression
     }
@@ -528,6 +549,7 @@ classDiagram
         +Enums.Stat stat
         +String amount_expression
         +int duration
+        +StringName tag
     }
     class AttackCoeffBuffEffect {
         +Mode mode
@@ -648,10 +670,20 @@ classDiagram
     RiderData <|-- StatusResistRider
     RiderData <|-- OffhandAttackRider
     OffhandAttackRider ..> AttackData : grants (offhand row)
+    RiderData <|-- MainhandAttackRider
+    MainhandAttackRider ..> AttackData : grants (mainhand row)
     RiderData <|-- StatusStackRider
     RiderData <|-- SpellPowerRider
     RiderData <|-- ManaCapacityRider
     RiderData <|-- SpellAbsorbRider
+    RiderData <|-- DodgeDecayRider
+    RiderData <|-- DodgeProcRider
+    DodgeProcRider o-- Effect : applied to wearer on dodge
+    RiderData <|-- AoeAttackProcRider
+    AoeAttackProcRider o-- Effect : applied to wearer on each all-enemies attack
+    RiderData <|-- CritDamageRider
+    RiderData <|-- CritProcRider
+    CritProcRider o-- Effect : one random effect per enemy crit
     BlessingData o-- PowerData : powers
     Inventory o-- ItemInstance : equipped/rings/bag
     Equipment ..> ItemInstance : item_instance
@@ -676,12 +708,14 @@ classDiagram
     Effect <|-- StatusEffect
     DamageEffect <|-- ChainDamageEffect
     Effect <|-- BraceEffect
+    BraceEffect <|-- BolsterEffect
+    BolsterEffect o-- StatusData : carries the bonus to the next refill
     Effect <|-- TempHpEffect
     Effect <|-- ManaRestoreEffect
     DamageEffect <|-- BurstDamageEffect
     StatusEffect o-- StatusData
     Hit ..> Effect : resolves one action's effects per target (gated pass last)
-    StatusData o-- Effect : on_apply/on_tick/on_expire/subscriptions/on_hit_effect
+    StatusData o-- Effect : on_apply/on_tick/on_expire/subscriptions/on_hit_effect/on_dodge_effect
 ```
 
 ---
@@ -690,7 +724,7 @@ classDiagram
 
 `Combatant` is a `Node2D`-extending base class shared by `Player` and `Enemy`. It owns the status system (`_active_statuses`, `apply_status`, `remove_status`, `_tick_statuses`) and a virtual `_get_base_stat`. `get_effective_stat` on `Combatant` computes base + active-status stat_modifiers; `Player` overrides to also sum equipment modifiers. `BuffEffect` and `StatusEffect` both call `target.apply_status()` — valid for both combatants. `Player._on_stat_modifiers_changed()` calls `_recalculate_max_health()` so CON statuses update max HP immediately. See [[design.md]] — Effect System v2 (2026-05-02).
 
-Status statuses can also carry `subscriptions` (signal name → Effect): `apply_status` wires them to the `game.gd` lifecycle bus via `Subscription` (bus injected into `_status_bus` — Player at `set_player`, Enemy at `_on_combat_enemy_added`) and `remove_status`/`clear_combat_statuses`/expiry unwire them, mirroring blessings. `_tick_statuses` invokes `on_tick` via `Effect.apply_tick(source, target, instance)` (defaults to `apply`) so a tick effect can read `instance.turns_remaining`. **Burn** is the exception: `StatusData.burst_on_turn_start` marks it a single-turn burst — it is skipped by `_tick_statuses` and instead resolved by the async `resolve_turn_start_bursts()` at the *start* of the bearer's turn (`Enemy.take_turn` awaits it; `Player.begin_turn` fires it), which walks `instance.stacks` down (N, N-1, … 1) calling `DamageEffect.apply_tick` (`base × stacks`) with a `BURST_STEP_DELAY` beat between hits, then removes the status. The `_is_burst_bearer_defeated()` hook (Player/Enemy → `is_dead`) stops a burst on death. (`BurstDamageEffect`, the earlier `turns_remaining`-scaling Fire effect, is now unused.) **Stat buffs** are the other turn-start exception: `StatusData.expires_on_turn_start` marks a steady status (fixed strength, no stack decay) that `_tick_statuses` skips; `expire_turn_start_statuses()` counts its `turns_remaining` down at the start of the bearer's turn and removes it at 0 (`Player.begin_turn` before `refresh_armor`, `Enemy.take_turn` before bursts; `-1` never expires). Re-applying one replaces the live instance's data instead of bumping stacks and keeps the longer duration; `BuffEffect` folds the live amount into the new data so same-stat buffs sum, and a crit doubles the amount. `has_armor_refresh_suppressed()` gates `refresh_armor()` for Shatter. `StatusData.outgoing_attack_add` (Σ via `Combatant.get_outgoing_attack_add()`) shifts the bearer's direct-hit damage in `DamageEffect._roll_damage` before the crit, floored at 0 (Blunted); patternless enemies apply it in `Enemy._emit_attack`. `StatusData.on_hit_effect` (imbue) is wired in `_wire_status_subscriptions` to the bus's `player_attack_hit` when the bearer is the Player, and applies the effect to each struck target. `take_damage`/`_apply_defense` on both subclasses take an optional `pierce`, now a 0–1 ratio: `floor(amount * pierce)` bypasses the armor buffer straight to HP and the remainder is absorbed normally (Frost). See [[design.md]] — Pierce is a percentage split. See [[design.md]] — Elemental & martial status-verb systems (2026-07-09).
+Status statuses can also carry `subscriptions` (signal name → Effect): `apply_status` wires them to the `game.gd` lifecycle bus via `Subscription` (bus injected into `_status_bus` — Player at `set_player`, Enemy at `_on_combat_enemy_added`) and `remove_status`/`clear_combat_statuses`/expiry unwire them, mirroring blessings. `_tick_statuses` invokes `on_tick` via `Effect.apply_tick(source, target, instance)` (defaults to `apply`) so a tick effect can read `instance.turns_remaining`. **Burn** is the exception: `StatusData.burst_on_turn_start` marks it a single-turn burst — it is skipped by `_tick_statuses` and instead resolved by the async `resolve_turn_start_bursts()` at the *start* of the bearer's turn (`Enemy.take_turn` awaits it; `Player.begin_turn` fires it), which walks `instance.stacks` down (N, N-1, … 1) calling `DamageEffect.apply_tick` (`base × stacks`) with a `BURST_STEP_DELAY` beat between hits, then removes the status. The `_is_burst_bearer_defeated()` hook (Player/Enemy → `is_dead`) stops a burst on death. (`BurstDamageEffect`, the earlier `turns_remaining`-scaling Fire effect, is now unused.) **Stat buffs** are the other turn-start exception: `StatusData.expires_on_turn_start` marks a steady status (fixed strength, no stack decay) that `_tick_statuses` skips; `expire_turn_start_statuses()` counts its `turns_remaining` down at the start of the bearer's turn and removes it at 0 (`Player.begin_turn` before `refresh_armor`, `Enemy.take_turn` before bursts; `-1` never expires). Re-applying one replaces the live instance's data instead of bumping stacks and keeps the longer duration; `BuffEffect` folds the live amount into the new data so same-stat buffs sum, and a crit doubles the amount. `has_armor_refresh_suppressed()` gates `refresh_armor()` for Shatter. `StatusData.outgoing_attack_add` (Σ via `Combatant.get_outgoing_attack_add()`) shifts the bearer's direct-hit damage in `DamageEffect._roll_damage` before the crit, floored at 0 (Blunted); patternless enemies apply it in `Enemy._emit_attack`. With `outgoing_add_per_stack` it is multiplied by stacks (Enrage). `StatusData.armor_refresh_add` (Σ add × stacks via `get_armor_refresh_add()`) is added to DEF in both `refresh_armor`s; `BolsterEffect` braces now and applies such a status so the bonus reaches the next refill. `StatusData.widens_to_all_enemies` (Hyperfocus, `has_widened_targeting()`) is read by `Player.effective_target_mode(action)`, which turns a SINGLE_ENEMY attack or power into ALL_ENEMIES; `Game._active_target_mode` targets through it, and `Player._do_attack` fires `AoeAttackProcRider` effects when an attack resolves as ALL_ENEMIES. `StatusData.crit_damage_add` and `CritDamageRider` feed `get_crit_damage_bonus()`, which `DamageEffect._roll_damage` adds to the crit multiplier on crits only; `Game._apply_player_crit_procs` runs `Player.apply_crit_procs` (one random `CritProcRider` effect) after each player hit that crits a living enemy. `StatusData.on_hit_effect` (imbue) is wired in `_wire_status_subscriptions` to the bus's `player_attack_hit` when the bearer is the Player, and applies the effect to each struck target. `StatusData.on_dodge_effect` (parry) is wired the same way to `player_dodged` (payload `enemy` = the attacker) and applies the effect to the enemy whose attack was dodged; `Game` re-emits `Player.dodged` as `player_dodged` with `_acting_enemy`, which it tracks from `enemy_turn_started/ended`. `take_damage`/`_apply_defense` on both subclasses take an optional `pierce`, now a 0–1 ratio: `floor(amount * pierce)` bypasses the armor buffer straight to HP and the remainder is absorbed normally (Frost). See [[design.md]] — Pierce is a percentage split. See [[design.md]] — Elemental & martial status-verb systems (2026-07-09).
 
 `Player.reset_run_state()` is the single owner of per-run teardown (equipment teardown, blessing/status clear, spell roster clear, inventory dungeon-lock reset). Both `initialize()` and `apply_save_dict()` call it first; both game entry points (`_on_character_created`, `_on_continue_requested`) call `Game._reset_run_state()` before touching the player. See [[design.md]] — Run-state reset pattern (2026-05-08).
 
