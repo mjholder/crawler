@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DodgeProcRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/dodge_proc_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_keen_edge.tres" id="2_ref"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Keen Edge"
+description = "Padded set legendary (torso). Each successful dodge adds +5% crit damage for the rest of the fight."
+rarity = 4
+effect = ExtResource("2_ref")

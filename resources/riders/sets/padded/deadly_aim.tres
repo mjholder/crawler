@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CritDamageRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/crit_damage_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Deadly Aim"
+description = "Padded set legendary (head). +50% crit damage (crits deal 2.5x instead of 2x)."
+rarity = 4
+bonus = 0.5

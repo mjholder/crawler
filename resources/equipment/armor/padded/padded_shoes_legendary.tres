@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/boots_leather.png" id="2_tex"]
+[ext_resource type="Resource" path="res://resources/riders/sets/padded/low_blow.tres" id="9_rider"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Padded Shoes"
+description = "Felt-soled shoes. Nobody hears them coming."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 15.0,
+3: 15.0
+}
+slot = 2
+price = 240
+base_rarity = 4
+default_riders = Array[RiderData]([ExtResource("9_rider")])

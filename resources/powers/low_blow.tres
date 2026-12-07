@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PowerData" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_weaken_1t.tres" id="2_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Low Blow"
+description = "A dirty strike below the belt. Weakens the target (-10 STR and SPI) for 1 turn."
+target_mode = 0
+cooldown = 2
+power = 0
+effects = [ExtResource("2_fx")]

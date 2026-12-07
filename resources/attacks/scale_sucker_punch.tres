@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_10_plus_half_agi.tres" id="2_dmg"]
+[ext_resource type="Resource" path="res://resources/effects/apply_shatter_1t.tres" id="3_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Sucker Punch"
+description = "A scaled jab from the main hand. Deals 10 + AGI/2 damage and Shatters the target for 1 turn."
+target_mode = 0
+cooldown = 3
+effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_fx")])

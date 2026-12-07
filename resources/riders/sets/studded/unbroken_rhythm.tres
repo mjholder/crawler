@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DodgeDecayRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/dodge_decay_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Unbroken Rhythm"
+description = "Studded set legendary (torso). Each dodge this round cuts your next dodge chance by a third instead of half."
+rarity = 4
+decay = 0.33

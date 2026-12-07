@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DodgeProcRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/dodge_proc_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/buff_agi_1_combat.tres" id="2_fx"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Quickening"
+description = "Studded set legendary (head). Each successful dodge grants +1 AGI for the rest of the fight."
+rarity = 4
+effect = ExtResource("2_fx")

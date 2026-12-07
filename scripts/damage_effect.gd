@@ -43,7 +43,11 @@ func _roll_damage(source: Node, crit_mult: float, context: Dictionary) -> float:
 	# Blunted (or a flat outgoing bonus) shifts the base before the crit multiply.
 	if source != null and source.has_method("get_outgoing_attack_add"):
 		base = maxf(base + source.get_outgoing_attack_add(), 0.0)
-	return base * crit_mult
+	# Crit damage bonuses (CritDamageRider, Keen Edge) add to the multiplier on crits only.
+	var mult := crit_mult
+	if crit_mult > 1.0 and source != null and source.has_method("get_crit_damage_bonus"):
+		mult += source.get_crit_damage_bonus()
+	return base * mult
 
 
 ## Direct-hit armor-pierce roll (0–1 ratio; Combatant.take_damage clamps it).

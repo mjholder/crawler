@@ -19,8 +19,23 @@
 [ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_leggings_common.tres" id="17_steelweave"]
 [ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_gloves_common.tres" id="18_steelweave"]
 [ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_boots_common.tres" id="19_steelweave"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/studded/studded_cap_common.tres" id="20_studded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/studded/studded_jerkin_common.tres" id="21_studded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/studded/studded_breeches_common.tres" id="22_studded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/studded/studded_bracers_common.tres" id="23_studded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/studded/studded_boots_common.tres" id="24_studded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/scale/scale_helm_common.tres" id="25_scale"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/scale/scale_hauberk_common.tres" id="26_scale"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/scale/scale_greaves_common.tres" id="27_scale"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/scale/scale_gauntlets_common.tres" id="28_scale"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/scale/scale_boots_common.tres" id="29_scale"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/padded/padded_cap_common.tres" id="30_padded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/padded/padded_doublet_common.tres" id="31_padded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/padded/padded_trousers_common.tres" id="32_padded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/padded/padded_gloves_common.tres" id="33_padded"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/padded/padded_shoes_common.tres" id="34_padded"]
 
 [resource]
 script = ExtResource("1_l32en")
 shop_name = "Pete's Wares"
-stock = Array[ExtResource("2_nmile")]([ExtResource("3_4lbli"), ExtResource("4_vy8ti"), ExtResource("5_4snpc"), ExtResource("6_ddvdl"), ExtResource("7_0w417"), ExtResource("8_2gx12"), ExtResource("9_8xg62"), ExtResource("10_quilted"), ExtResource("11_quilted"), ExtResource("12_quilted"), ExtResource("13_quilted"), ExtResource("14_quilted"), ExtResource("15_steelweave"), ExtResource("16_steelweave"), ExtResource("17_steelweave"), ExtResource("18_steelweave"), ExtResource("19_steelweave")])
+stock = Array[ExtResource("2_nmile")]([ExtResource("3_4lbli"), ExtResource("4_vy8ti"), ExtResource("5_4snpc"), ExtResource("6_ddvdl"), ExtResource("7_0w417"), ExtResource("8_2gx12"), ExtResource("9_8xg62"), ExtResource("10_quilted"), ExtResource("11_quilted"), ExtResource("12_quilted"), ExtResource("13_quilted"), ExtResource("14_quilted"), ExtResource("15_steelweave"), ExtResource("16_steelweave"), ExtResource("17_steelweave"), ExtResource("18_steelweave"), ExtResource("19_steelweave"), ExtResource("20_studded"), ExtResource("21_studded"), ExtResource("22_studded"), ExtResource("23_studded"), ExtResource("24_studded"), ExtResource("25_scale"), ExtResource("26_scale"), ExtResource("27_scale"), ExtResource("28_scale"), ExtResource("29_scale"), ExtResource("30_padded"), ExtResource("31_padded"), ExtResource("32_padded"), ExtResource("33_padded"), ExtResource("34_padded")])

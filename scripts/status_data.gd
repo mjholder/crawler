@@ -61,9 +61,29 @@ enum Persistence { COMBAT, PERSISTENT }
 # are unaffected. Lives on the instance, not per stack, so re-applying refreshes rather than deepens.
 @export var outgoing_attack_add: float = 0.0
 
+# Enrage: when true, outgoing_attack_add is multiplied by the instance's stacks instead, so each
+# re-application deepens the bonus (+1 per stack) rather than just refreshing it.
+@export var outgoing_add_per_stack: bool = false
+
+# Adaptive Scales: armor added to max armor at each refresh_armor, per stack. Pair with a normal
+# (end-of-turn) duration so a bonus granted on the enemy's turn lands in the next round's buffer.
+@export var armor_refresh_add: float = 0.0
+
+# Hyperfocus: while active, the bearer's SINGLE_ENEMY attacks and powers hit every enemy instead
+# (Player.effective_target_mode). Spells are unaffected.
+@export var widens_to_all_enemies: bool = false
+
+# Keen Edge: added to the bearer's crit damage multiplier, per stack (0.05 = +5%, so a 2× crit
+# becomes 2.05×). Damage only — crit-doubled status stacks are unaffected. See DamageEffect.
+@export var crit_damage_add: float = 0.0
+
 # Imbue: while active on the PLAYER, every weapon hit (player_attack_hit) applies this Effect to
 # each struck target, with the bearer as source. Wired/unwired alongside `subscriptions`.
 @export var on_hit_effect: Resource = null
+
+# Parry: while active on the PLAYER, every successful dodge (player_dodged) applies this Effect to
+# the enemy whose attack was dodged, with the bearer as source. Wired/unwired alongside `subscriptions`.
+@export var on_dodge_effect: Resource = null
 
 # Signal-name (StringName) -> Effect. Wired to the game.gd lifecycle bus when the status is
 # applied and disconnected when it is removed/cleared (mirrors BlessingData.subscriptions).

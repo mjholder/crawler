@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PowerData" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_hyperfocus.tres" id="2_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Hyperfocus"
+description = "Narrow your eyes to every opening at once. This turn, your single-target attacks and powers hit all enemies."
+target_mode = 2
+cooldown = 2
+power = 0
+effects = [ExtResource("2_fx")]

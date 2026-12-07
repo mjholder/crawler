@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/helmet_leather.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Scale Helm"
+description = "A close helm of overlapping scales. It sits light and never blocks the eyes."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 7.0,
+3: 3.0
+}
+slot = 5
+price = 84
+base_rarity = 2

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/chest_leather.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Padded Doublet"
+description = "A layered cloth doublet that turns aside a blade it lets slip by."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 15.0,
+3: 20.0
+}
+slot = 4
+price = 168
+base_rarity = 3

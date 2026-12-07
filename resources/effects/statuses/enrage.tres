@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="StatusData" format=3]
+
+[ext_resource type="Texture2D" uid="uid://cq4lntsy45th0" path="res://assets/sprites/ui/status-sheet.png" id="1_sheet"]
+[ext_resource type="Script" uid="uid://b6e1sgjh81xns" path="res://scripts/status_data.gd" id="1_script"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_enrage"]
+atlas = ExtResource("1_sheet")
+region = Rect2(224, 0, 32, 32)
+
+[resource]
+script = ExtResource("1_script")
+tag = &"enrage"
+display_name = "Enrage"
+icon = SubResource("AtlasTexture_enrage")
+duration = -1
+outgoing_attack_add = 1.0
+outgoing_add_per_stack = true

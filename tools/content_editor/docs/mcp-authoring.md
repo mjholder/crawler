@@ -40,7 +40,9 @@ encodings (seen in any `read_resource` output):
   `enemy_turn_ended`, `event_started`, `event_completed`, `combat_wave_started`,
   `combat_wave_completed`, `player_attack_hit`, `enemy_attack_hit`,
   `player_damaged`, `player_healed`, `enemy_damaged`, `enemy_died`,
-  `consumable_used`.
+  `consumable_used`, `player_power_used`, `player_dodged`.
+  Any of them works as a subscription key. Every bus signal carries a single
+  payload dictionary, and subscriptions ignore it.
 - **Typed array** — a JSON array of values: `"effects": [ { "__ref": "..." } ]`.
 - **Inline sub-resource** — a nested object with its own `_godot_meta`
   (`"inline": true`) when a child resource is owned by this file rather than

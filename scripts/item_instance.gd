@@ -194,6 +194,52 @@ func spell_absorb_chance() -> float:
 	return total
 
 
+## Lowest per-dodge chance decay among this item's DodgeDecayRiders, or -1.0 when it has none.
+func dodge_decay() -> float:
+	var lowest := -1.0
+	for rider in effective_riders():
+		if rider is DodgeDecayRider:
+			var d := (rider as DodgeDecayRider).decay
+			lowest = d if lowest < 0.0 else minf(lowest, d)
+	return lowest
+
+
+## Effects to apply to the wearer on each successful dodge (from DodgeProcRider).
+func dodge_effects() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is DodgeProcRider and (rider as DodgeProcRider).effect != null:
+			out.append((rider as DodgeProcRider).effect)
+	return out
+
+
+## Added to the wearer's crit damage multiplier (from CritDamageRider).
+func crit_damage_bonus() -> float:
+	var total := 0.0
+	for rider in effective_riders():
+		if rider is CritDamageRider:
+			total += (rider as CritDamageRider).bonus
+	return total
+
+
+## One effect pool per CritProcRider; each crit on an enemy applies one random effect from each.
+func crit_proc_pools() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is CritProcRider and not (rider as CritProcRider).effects.is_empty():
+			out.append((rider as CritProcRider).effects)
+	return out
+
+
+## Effects applied to the wearer on each attack that hits all enemies (from AoeAttackProcRider).
+func aoe_attack_effects() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is AoeAttackProcRider and (rider as AoeAttackProcRider).effect != null:
+			out.append((rider as AoeAttackProcRider).effect)
+	return out
+
+
 ## Spells granted directly to the item's hand, bypassing prep slots (from InnateSpellRider).
 func granted_innate_spells() -> Array:
 	var out: Array = []
@@ -221,6 +267,16 @@ func granted_offhand_attacks() -> Array:
 	for rider in effective_riders():
 		if rider is OffhandAttackRider:
 			var atk := (rider as OffhandAttackRider).attack
+			if atk != null:
+				out.append(atk)
+	return out
+
+
+func granted_mainhand_attacks() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is MainhandAttackRider:
+			var atk := (rider as MainhandAttackRider).attack
 			if atk != null:
 				out.append(atk)
 	return out

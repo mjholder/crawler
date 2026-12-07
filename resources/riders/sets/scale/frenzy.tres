@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AoeAttackProcRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/aoe_attack_proc_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_enrage.tres" id="2_ref"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Frenzy"
+description = "Scale set legendary (torso). Each attack that hits all enemies grants 1 Enrage (+1 attack damage, stacking) for the rest of the fight."
+rarity = 4
+effect = ExtResource("2_ref")

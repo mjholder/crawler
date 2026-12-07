@@ -36,22 +36,35 @@ var _rider_pool := RiderPool.new()
 # --- Lifecycle Signal Bus ---
 # game.gd is the sole publisher. Statuses, blessings, and equipment procs subscribe here.
 # game.gd never subscribes to its own bus signals.
-signal player_turn_started
-signal player_turn_ended
-signal enemy_turn_started(enemy: Enemy)
-signal enemy_turn_ended(enemy: Enemy)
-signal event_started(event: Event)
-signal event_completed(event: Event)
-signal combat_wave_started
-signal combat_wave_completed
-signal player_attack_hit(attack_data: AttackData, targets: Array)
-signal enemy_attack_hit(enemy: Enemy, damage: float)
-signal player_damaged(amount: float)
-signal player_healed(amount: float)
-signal enemy_damaged(enemy: Enemy, amount: float)
-signal enemy_died(enemy: Enemy)
-signal consumable_used(data: ConsumableData)
-signal player_power_used(power: PowerData)
+# Every bus signal carries one `payload: Dictionary`. Godot does not drop extra signal args, so a
+# uniform signature lets data-driven subscribers connect `func(payload: Dictionary)` to any
+# signal by name and read only the keys they need. Keys per signal:
+#   player_turn_started/ended, combat_wave_started/completed  {}
+#   enemy_turn_started/ended, enemy_died                      {"enemy": Enemy}
+#   event_started/completed                                   {"event": Event}
+#   player_attack_hit                                         {"attack": AttackData, "targets": Array}
+#   enemy_attack_hit, enemy_damaged                           {"enemy": Enemy, "amount": float}
+#   player_damaged, player_healed                             {"amount": float}
+#   consumable_used                                           {"consumable": ConsumableData}
+#   player_power_used                                         {"power": PowerData}
+#   player_dodged                                             {"enemy": Enemy} (attacker; null outside an enemy turn)
+signal player_turn_started(payload: Dictionary)
+signal player_turn_ended(payload: Dictionary)
+signal enemy_turn_started(payload: Dictionary)
+signal enemy_turn_ended(payload: Dictionary)
+signal event_started(payload: Dictionary)
+signal event_completed(payload: Dictionary)
+signal combat_wave_started(payload: Dictionary)
+signal combat_wave_completed(payload: Dictionary)
+signal player_attack_hit(payload: Dictionary)
+signal enemy_attack_hit(payload: Dictionary)
+signal player_damaged(payload: Dictionary)
+signal player_healed(payload: Dictionary)
+signal enemy_damaged(payload: Dictionary)
+signal enemy_died(payload: Dictionary)
+signal consumable_used(payload: Dictionary)
+signal player_power_used(payload: Dictionary)
+signal player_dodged(payload: Dictionary)
 
 # --- Music ---
 
@@ -65,6 +78,8 @@ var player: Player
 # --- Current Event ---
 
 var current_event: Event = null
+# The enemy whose turn is resolving, so a dodge can name its attacker (player_dodged).
+var _acting_enemy: Enemy = null
 
 # --- World Map ---
 
@@ -229,12 +244,13 @@ func _on_action_requested(action_slot: int, action_name: String) -> void:
 
 
 func _active_target_mode() -> ActionData.TargetMode:
+	# Attacks and powers go through the player so Hyperfocus can widen them to every enemy.
 	if _targeting_attack != null:
-		return _targeting_attack.target_mode
+		return player.effective_target_mode(_targeting_attack)
 	if _targeting_spell != null:
 		return _targeting_spell.target_mode
 	if _targeting_power != null:
-		return _targeting_power.target_mode
+		return player.effective_target_mode(_targeting_power)
 	return ActionData.TargetMode.SINGLE_ENEMY
 
 
@@ -474,6 +490,7 @@ func set_player(p: Player) -> void:
 
 func _on_player_dodged() -> void:
 	_gui.log_message("You dodged the attack!")
+	player_dodged.emit({"enemy": _acting_enemy})
 
 
 func _on_player_armor_changed(current: float, maximum: float) -> void:
@@ -498,7 +515,8 @@ func _on_player_temp_hp_absorbed(absorbed: float, fully_absorbed: bool, total_am
 
 ## ArmorReflectRider: both enemy attack paths emit enemy_attack_hit after the hit landed, so the
 ## player's banked armor soak is complete here. The reflect is a normal hit on the attacker.
-func _on_enemy_attack_hit_reflect(enemy: Enemy, _damage: float) -> void:
+func _on_enemy_attack_hit_reflect(payload: Dictionary) -> void:
+	var enemy := payload.get("enemy") as Enemy
 	var absorbed := player.consume_reflectable_absorbed()
 	var ratio := player.get_armor_reflect_ratio()
 	if absorbed <= 0.0 or ratio <= 0.0 or enemy == null or enemy.is_dead:
@@ -516,13 +534,13 @@ func _on_player_damaged(amount: float, is_crit: bool, total_amount: float) -> vo
 	_gui.spawn_player_damage(total_amount, is_crit)
 	if is_crit:
 		_gui.log_message("Critical hit! You take %d damage." % int(total_amount))
-	player_damaged.emit(amount)
+	player_damaged.emit({"amount": amount})
 
 
 func _on_player_healed(amount: float) -> void:
 	_gui.update_player_health(player.health, player.max_health)
 	_gui.spawn_player_heal(amount)
-	player_healed.emit(amount)
+	player_healed.emit({"amount": amount})
 
 
 func _on_player_gold_changed(new_total: int) -> void:
@@ -544,7 +562,7 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 	# SELF-mode attacks (e.g. Brace) keep targets=[player] for effect-application below,
 	# but don't fire the bus signal — procs want "hostile hit" semantics, not self-buffs.
 	if attack_data.target_mode != ActionData.TargetMode.SELF:
-		player_attack_hit.emit(attack_data, targets)
+		player_attack_hit.emit({"attack": attack_data, "targets": targets})
 	# Weapon-anatomy context (power/scaling/scale) for this attack's damage expressions; the same
 	# for every target of the hit, so resolve it once.
 	var weapon_ctx := player.weapon_context_for(attack_data)
@@ -556,6 +574,7 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 		# One crit roll per target governs the whole hit — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
 		Hit.resolve(attack_data.effects, player, target, crit_mult, weapon_ctx)
+		_apply_player_crit_procs(target, crit_mult)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [attack_data.display_name, (target as Enemy).enemy_name])
 
@@ -575,7 +594,7 @@ func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 	# The damage itself already reached the player via take_damage inside the effect,
 	# so the amount here is unused by the proc — pass 0.0.
 	if move.target == EnemyMoveData.Target.PLAYER and deals_damage:
-		enemy_attack_hit.emit(enemy, 0.0)
+		enemy_attack_hit.emit({"enemy": enemy, "amount": 0.0})
 
 
 ## SpellAbsorbRider: the whole spell move is negated — no damage, no statuses, no retaliation procs —
@@ -638,12 +657,13 @@ func _on_player_cast_hit(spell: SpellData, targets: Array) -> void:
 		# One crit roll per target governs the whole cast — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
 		Hit.resolve(spell.effects, player, target, crit_mult, spell_ctx)
+		_apply_player_crit_procs(target, crit_mult)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [spell.display_name, (target as Enemy).enemy_name])
 
 
 func _on_player_power_hit(p: PowerData, targets: Array) -> void:
-	player_power_used.emit(p)
+	player_power_used.emit({"power": p})
 	# Power-anatomy context (flat `power`, no stat term), same for every target — resolve it once.
 	var power_ctx := player.power_context_for(p)
 	for target in targets:
@@ -654,8 +674,16 @@ func _on_player_power_hit(p: PowerData, targets: Array) -> void:
 		# One crit roll per target governs the whole power — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
 		Hit.resolve(p.effects, player, target, crit_mult, power_ctx)
+		_apply_player_crit_procs(target, crit_mult)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [p.display_name, (target as Enemy).enemy_name])
+
+
+## CritProcRider: any player crit that lands on a living enemy applies the riders' random debuffs.
+func _apply_player_crit_procs(target: Node, crit_mult: float) -> void:
+	if crit_mult <= 1.0 or not target is Enemy or (target as Enemy).is_dead:
+		return
+	player.apply_crit_procs(target)
 
 
 func _on_player_mana_spent(amount: float) -> void:
@@ -767,7 +795,7 @@ func _enter_event(event: Event) -> void:
 		player.get_inventory().set_dungeon_locked(false)
 		_gui.set_dungeon_locked(false)
 	current_event.start()
-	event_started.emit(current_event)
+	event_started.emit({"event": current_event})
 	if event is CombatEvent and state != Enums.TurnState.DIALOGUE:
 		_start_player_turn()
 
@@ -786,7 +814,7 @@ func _exit_event() -> void:
 
 func _on_event_complete() -> void:
 	print("[GAME] Event complete")
-	event_completed.emit(current_event)
+	event_completed.emit({"event": current_event})
 	_apply_rewards(current_event.rewards)
 	_exit_event()
 	if state == Enums.TurnState.VICTORY:
@@ -1138,35 +1166,37 @@ func _on_combat_enemy_added(enemy: Enemy, total_expected: int) -> void:
 		_gui.spawn_enemy_damage(enemy, total, is_crit)
 		if is_crit and total > 0.0:
 			_gui.log_message("Critical hit! %s takes %d damage." % [enemy.enemy_name, int(total)])
-		enemy_damaged.emit(enemy, amt))
+		enemy_damaged.emit({"enemy": enemy, "amount": amt}))
 	enemy.armor_changed.connect(func(cur: float, mx: float) -> void:
 		_gui.update_enemy_armor(enemy, cur, mx))
 	enemy.died.connect(func() -> void:
 		_gui.remove_enemy_health_bar(enemy)
 		_gui.log_message("%s is slain." % enemy.enemy_name)
-		enemy_died.emit(enemy)
+		enemy_died.emit({"enemy": enemy})
 		if player.mana_on_kill > 0.0:
 			player.restore_mana(player.mana_on_kill))
 	enemy.attack.connect(func(damage: float) -> void:
-		enemy_attack_hit.emit(enemy, damage))
+		enemy_attack_hit.emit({"enemy": enemy, "amount": damage}))
 	# Refresh targeting candidates if we're mid-targeting for enemies
 	if _targeting_action != "" and _targeting_attack != null:
-		var mode := _targeting_attack.target_mode
+		var mode := player.effective_target_mode(_targeting_attack)
 		if mode == ActionData.TargetMode.SINGLE_ENEMY or mode == ActionData.TargetMode.ALL_ENEMIES:
 			_targeting_candidates = _build_candidates(mode)
 			_show_targeting_visuals()
 
 
 func _on_combat_enemy_turn_started(enemy: Enemy) -> void:
-	enemy_turn_started.emit(enemy)
+	_acting_enemy = enemy
+	enemy_turn_started.emit({"enemy": enemy})
 
 
 func _on_combat_enemy_turn_ended(enemy: Enemy) -> void:
-	enemy_turn_ended.emit(enemy)
+	_acting_enemy = null
+	enemy_turn_ended.emit({"enemy": enemy})
 
 
 func _on_combat_wave_started() -> void:
-	combat_wave_started.emit()
+	combat_wave_started.emit({})
 	# A new wave that begins mid player-turn (the previous wave's last enemy fell to one
 	# hand while the other was still free) must hand control back: action_resolved already
 	# fired into the momentarily-empty encounter and bailed via its guard, leaving the bar
@@ -1178,7 +1208,7 @@ func _on_combat_wave_started() -> void:
 
 
 func _on_combat_wave_completed() -> void:
-	combat_wave_completed.emit()
+	combat_wave_completed.emit({})
 
 
 func _on_combat_dialogue_trigger(_trigger_name: String, data: Dictionary) -> void:
@@ -1214,7 +1244,7 @@ func _on_consumable_use_requested(index: int) -> void:
 	inventory.consume(index)
 	_apply_consumable_effect(data)
 	player.consumable_used.emit(data)
-	consumable_used.emit(data)
+	consumable_used.emit({"consumable": data})
 
 
 func _apply_consumable_effect(data: ConsumableData) -> void:
@@ -1241,7 +1271,7 @@ func _start_player_turn() -> void:
 	if player.mana_regen > 0.0:
 		player.restore_mana(player.mana_regen)
 	player.begin_turn()
-	player_turn_started.emit()
+	player_turn_started.emit({})
 	print("[ROUND %d] === Player Turn ===" % round_number)
 	if player.has_preventing_status():
 		_gui.log_message("[Round %d] You are stunned! Turn skipped." % round_number)
@@ -1258,7 +1288,7 @@ func _on_player_turn_ended() -> void:
 		return
 	if not current_event is CombatEvent:
 		return
-	player_turn_ended.emit()
+	player_turn_ended.emit({})
 	_run_enemy_turns()
 
 

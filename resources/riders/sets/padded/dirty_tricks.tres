@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CritProcRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/crit_proc_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_poison.tres" id="2_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_bleed.tres" id="3_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_weaken.tres" id="4_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_blunted.tres" id="5_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_shatter.tres" id="6_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_vulnerable.tres" id="7_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_stun.tres" id="8_fx"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Dirty Tricks"
+description = "Padded set legendary (hands). Each crit on an enemy also applies one random debuff: Poison, Bleed, Weaken, Blunted, Shatter, Vulnerable or Stun."
+rarity = 4
+effects = Array[Effect]([ExtResource("2_fx"), ExtResource("3_fx"), ExtResource("4_fx"), ExtResource("5_fx"), ExtResource("6_fx"), ExtResource("7_fx"), ExtResource("8_fx")])

@@ -138,12 +138,12 @@ func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	return to_hp + (remainder - absorbed)
 
 
-## Refills the armor buffer to the current effective DEF. Called at each round start.
+## Refills the armor buffer to the current effective DEF (plus status armor_refresh_add). Called at each round start.
 ## Shatter: skipped while a suppressing status is active, so the buffer stays depleted.
 func refresh_armor() -> void:
 	if has_armor_refresh_suppressed():
 		return
-	max_armor = get_effective_stat(Enums.Stat.DEFENSE)
+	max_armor = get_effective_stat(Enums.Stat.DEFENSE) + get_armor_refresh_add()
 	armor = max_armor
 	armor_changed.emit(armor, max_armor)
 

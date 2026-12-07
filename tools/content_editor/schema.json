@@ -42,6 +42,36 @@
 			],
 			"script": "res://scripts/action_data.gd"
 		},
+		"AoeAttackProcRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "effect",
+					"resource_type": "Effect",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/aoe_attack_proc_rider.gd"
+		},
 		"ArmorReflectRider": {
 			"extends": "RiderData",
 			"properties": [
@@ -238,6 +268,25 @@
 			],
 			"script": "res://scripts/blessing_data.gd"
 		},
+		"BolsterEffect": {
+			"extends": "BraceEffect",
+			"properties": [
+				{
+					"name": "status_data",
+					"resource_type": "StatusData",
+					"type": "Resource"
+				},
+				{
+					"name": "amount_expression",
+					"type": "String"
+				},
+				{
+					"name": "_eval",
+					"type": "Object"
+				}
+			],
+			"script": "res://scripts/bolster_effect.gd"
+		},
 		"BossEventData": {
 			"extends": "",
 			"properties": [
@@ -288,6 +337,10 @@
 				{
 					"name": "duration",
 					"type": "int"
+				},
+				{
+					"name": "tag",
+					"type": "StringName"
 				},
 				{
 					"name": "icon",
@@ -549,6 +602,65 @@
 			],
 			"script": "res://scripts/consumable_data.gd"
 		},
+		"CritDamageRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "bonus",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/crit_damage_rider.gd"
+		},
+		"CritProcRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"element_type": "Effect",
+					"name": "effects",
+					"type": "Array"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/crit_proc_rider.gd"
+		},
 		"DamageEffect": {
 			"extends": "Effect",
 			"properties": [
@@ -602,6 +714,65 @@
 				}
 			],
 			"script": "res://scripts/dialogue_event_data.gd"
+		},
+		"DodgeDecayRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "decay",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/dodge_decay_rider.gd"
+		},
+		"DodgeProcRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "effect",
+					"resource_type": "Effect",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/dodge_proc_rider.gd"
 		},
 		"DungeonFloorData": {
 			"extends": "",
@@ -914,6 +1085,36 @@
 				}
 			],
 			"script": "res://scripts/innate_spell_rider.gd"
+		},
+		"MainhandAttackRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "attack",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/mainhand_attack_rider.gd"
 		},
 		"ManaCapacityRider": {
 			"extends": "RiderData",
@@ -1576,7 +1777,28 @@
 					"type": "float"
 				},
 				{
+					"name": "outgoing_add_per_stack",
+					"type": "bool"
+				},
+				{
+					"name": "armor_refresh_add",
+					"type": "float"
+				},
+				{
+					"name": "widens_to_all_enemies",
+					"type": "bool"
+				},
+				{
+					"name": "crit_damage_add",
+					"type": "float"
+				},
+				{
 					"name": "on_hit_effect",
+					"resource_type": "Resource",
+					"type": "Resource"
+				},
+				{
+					"name": "on_dodge_effect",
 					"resource_type": "Resource",
 					"type": "Resource"
 				},
@@ -2211,6 +2433,7 @@
 		"enemy_damaged",
 		"enemy_died",
 		"consumable_used",
-		"player_power_used"
+		"player_power_used",
+		"player_dodged"
 	]
 }

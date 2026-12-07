@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_5_plus_half_agi.tres" id="2_fx"]
+[ext_resource type="Resource" path="res://resources/effects/apply_stun.tres" id="3_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "High Kick"
+description = "A snapping kick to the head. Deals 5 + AGI/2 damage and Stuns the target."
+target_mode = 0
+cooldown = 2
+power = 0
+effects = [ExtResource("2_fx"), ExtResource("3_fx")]

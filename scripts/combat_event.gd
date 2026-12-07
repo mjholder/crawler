@@ -246,7 +246,7 @@ func _on_enemy_turn_ended() -> void:
 
 ## Each round starts with the player's turn; refresh every living enemy's armor buffer so it
 ## is full going into the phase where the player attacks (mirrors player.begin_turn).
-func _on_round_started() -> void:
+func _on_round_started(_payload: Dictionary) -> void:
 	for e in _enemies:
 		if not e.is_dead:
 			e.refresh_armor()

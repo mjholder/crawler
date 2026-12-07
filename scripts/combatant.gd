@@ -48,11 +48,31 @@ func get_power_add() -> float:
 
 
 ## Flat bonus to outgoing direct-hit damage from active statuses (negative = blunted). Read by
-## DamageEffect._roll_damage on the hit's source.
+## DamageEffect._roll_damage on the hit's source. Per-stack statuses (enrage) scale by stacks.
 func get_outgoing_attack_add() -> float:
 	var total: float = 0.0
 	for instance in _active_statuses:
-		total += instance.data.outgoing_attack_add
+		var add: float = instance.data.outgoing_attack_add
+		if instance.data.outgoing_add_per_stack:
+			add *= instance.stacks
+		total += add
+	return total
+
+
+## Added to CRIT_MULTIPLIER on this combatant's critical direct hits (DamageEffect only; crit
+## status stacks still use the raw multiplier). Player adds CritDamageRider bonuses on top.
+func get_crit_damage_bonus() -> float:
+	var total: float = 0.0
+	for instance in _active_statuses:
+		total += instance.data.crit_damage_add * instance.stacks
+	return total
+
+
+## Armor added to max armor at each refresh_armor from active statuses (per stack).
+func get_armor_refresh_add() -> float:
+	var total: float = 0.0
+	for instance in _active_statuses:
+		total += instance.data.armor_refresh_add * instance.stacks
 	return total
 
 
@@ -184,6 +204,14 @@ func get_incoming_attack_multiplier() -> float:
 	for instance in _active_statuses:
 		mult *= instance.data.incoming_attack_multiplier
 	return mult
+
+
+## Hyperfocus: true while any active status widens single-target actions to all enemies.
+func has_widened_targeting() -> bool:
+	for instance in _active_statuses:
+		if instance.data.widens_to_all_enemies:
+			return true
+	return false
 
 
 ## Shatter: true while any active status suppresses the per-round armor refresh.
@@ -328,7 +356,8 @@ func apply_status_save_array(arr: Array) -> void:
 ## No-op when no bus is injected or the status declares no subscriptions.
 func _wire_status_subscriptions(instance: StatusInstance) -> void:
 	var on_hit := instance.data.on_hit_effect as Effect
-	if _status_bus == null or (instance.data.subscriptions.is_empty() and on_hit == null):
+	var on_dodge := instance.data.on_dodge_effect as Effect
+	if _status_bus == null or (instance.data.subscriptions.is_empty() and on_hit == null and on_dodge == null):
 		return
 	var sub := Subscription.new()
 	var bearer := self
@@ -337,12 +366,18 @@ func _wire_status_subscriptions(instance: StatusInstance) -> void:
 		var effect := instance.data.subscriptions[trigger] as Effect
 		if effect == null:
 			continue
-		sub.add(Signal(_status_bus, trigger), func() -> void: effect.apply(src, bearer))
+		sub.add(Signal(_status_bus, trigger), func(_payload: Dictionary) -> void: effect.apply(src, bearer))
 	# Imbue: the player's weapon hits carry the effect onto each struck target.
 	if on_hit != null and bearer is Player and _status_bus.has_signal(&"player_attack_hit"):
-		sub.add(Signal(_status_bus, &"player_attack_hit"), func(_atk: AttackData, targets: Array) -> void:
-			for t in targets:
+		sub.add(Signal(_status_bus, &"player_attack_hit"), func(payload: Dictionary) -> void:
+			for t in payload["targets"]:
 				on_hit.apply(bearer, t))
+	# Parry: a dodged attack's attacker takes the effect.
+	if on_dodge != null and bearer is Player and _status_bus.has_signal(&"player_dodged"):
+		sub.add(Signal(_status_bus, &"player_dodged"), func(payload: Dictionary) -> void:
+			var attacker := payload.get("enemy") as Enemy
+			if attacker != null and not attacker.is_dead:
+				on_dodge.apply(bearer, attacker))
 	instance._subscription = sub
 
 

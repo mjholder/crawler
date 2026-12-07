@@ -95,7 +95,7 @@ var temp_hp: float = 0.0
 var _reflectable_absorbed: float = 0.0
 # Status tag -> resist charges spent this combat (StatusResistRider).
 var _status_resists_used: Dictionary = {}
-# Successful dodges so far this round; dodge chance halves per prior dodge (see _roll_dodge).
+# Successful dodges so far this round; each one cuts the dodge chance (see _roll_dodge).
 var _dodge_streak: int = 0
 var max_mana: float = 0.0
 var mana: float = 0.0
@@ -162,6 +162,8 @@ const _UNARMED: AttackData = preload("res://resources/equipment/weapons/unarmed_
 # same weapon-anatomy path as any equipped weapon (fists aren't equippable, so it stays a bare
 # base — no upgrade/rarity/tags to compose).
 const _FISTS: WeaponData = preload("res://resources/equipment/weapons/fists.tres")
+# Share of the dodge chance each successful dodge this round removes (halving), absent a DodgeDecayRider.
+const DEFAULT_DODGE_DECAY := 0.5
 
 # --- Actions ---
 # Per-slot registries: action slot -> {action_name: Callable}. A mainhand "Strike" and an
@@ -362,7 +364,7 @@ func add_blessing(data: BlessingData) -> void:
 		var effect := data.subscriptions[trigger] as Effect
 		if effect == null:
 			continue
-		sub.add(Signal(_game, trigger), func() -> void: effect.apply(owner, owner))
+		sub.add(Signal(_game, trigger), func(_payload: Dictionary) -> void: effect.apply(owner, owner))
 	_blessing_subs[data] = sub
 
 
@@ -411,12 +413,12 @@ func begin_turn() -> void:
 	resolve_turn_start_bursts()
 
 
-## Refills the armor buffer to the current effective DEF. Called at the start of each round.
+## Refills the armor buffer to the current effective DEF (plus status armor_refresh_add). Called at the start of each round.
 ## Shatter: skipped while a suppressing status is active, so the buffer stays depleted.
 func refresh_armor() -> void:
 	if has_armor_refresh_suppressed():
 		return
-	max_armor = get_effective_stat(Enums.Stat.DEFENSE)
+	max_armor = get_effective_stat(Enums.Stat.DEFENSE) + get_armor_refresh_add()
 	armor = max_armor
 	armor_changed.emit(armor, max_armor)
 
@@ -670,6 +672,8 @@ func _do_attack() -> void:
 		push_warning("[PLAYER] _do_attack() called with no pending payload")
 		return
 	print("  Player performs: %s" % attack_data.display_name)
+	if effective_target_mode(attack_data) == ActionData.TargetMode.ALL_ENEMIES:
+		_apply_aoe_attack_effects()
 	# Each hand animates its own weapon scene when it holds one; otherwise the hit resolves
 	# immediately. A non-SELF attack defers its hit until the weapon's hit_landed fires.
 	if _pending_action_slot == ActionSlot.MAINHAND:
@@ -784,6 +788,7 @@ func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false,
 	# Only attacks can be dodged; DoT ticks and self-inflicted costs always land.
 	if is_attack and _roll_dodge():
 		dodged.emit()
+		_apply_dodge_effects()
 		return
 	# Vulnerable/ward scales the incoming hit before armor soaks it — DoT ticks pass is_attack=false.
 	if is_attack:
@@ -879,12 +884,12 @@ func _die() -> void:
 	died.emit()
 
 
-## Dodge chance is (effective AGI as a percent) halved once per successful dodge already
-## made this round — a high-AGI build can't variance-dodge an entire multi-attack round.
-## Only a *successful* dodge decays the chance; the streak resets at round start.
+## Dodge chance is (effective AGI as a percent) cut by the decay once per successful dodge
+## already made this round — halved by default, so a high-AGI build can't variance-dodge an entire
+## multi-attack round. Only a *successful* dodge decays the chance; the streak resets at round start.
 func _roll_dodge() -> bool:
 	var eff_agi := get_effective_stat(Enums.Stat.AGILITY)
-	var chance := minf(eff_agi / 100.0, 1.0) / pow(2.0, _dodge_streak)
+	var chance := minf(eff_agi / 100.0, 1.0) * pow(1.0 - _dodge_decay(), _dodge_streak)
 	if randf() < chance:
 		_dodge_streak += 1
 		return true
@@ -1070,6 +1075,25 @@ func _armor_granted_spells() -> Array[SpellData]:
 	return out
 
 
+## Statuses (Keen Edge) plus every equipped CritDamageRider. Read by DamageEffect on crits.
+func get_crit_damage_bonus() -> float:
+	var total := super.get_crit_damage_bonus()
+	if _inventory == null:
+		return total
+	for inst in _inventory.get_all_equipped_instances():
+		total += inst.crit_damage_bonus()
+	return total
+
+
+## CritProcRider: a crit on an enemy applies one random effect from each equipped rider's pool.
+func apply_crit_procs(target: Node) -> void:
+	if _inventory == null:
+		return
+	for inst in _inventory.get_all_equipped_instances():
+		for pool in inst.crit_proc_pools():
+			(pool.pick_random() as Effect).apply(self, target)
+
+
 ## Flat stacks every equipped StatusStackRider adds to each status the player applies (read by
 ## StatusEffect.apply through the source node).
 func get_status_stack_bonus() -> int:
@@ -1097,6 +1121,45 @@ func _equipped_mana_capacity_bonus() -> float:
 	for inst in _inventory.get_all_equipped_instances():
 		total += inst.mana_capacity_bonus()
 	return total
+
+
+## Per-dodge chance decay: 0.5 (halving) unless a DodgeDecayRider lowers it; the lowest one wins.
+func _dodge_decay() -> float:
+	var decay := DEFAULT_DODGE_DECAY
+	if _inventory == null:
+		return decay
+	for inst in _inventory.get_all_equipped_instances():
+		var d: float = inst.dodge_decay()
+		if d >= 0.0:
+			decay = minf(decay, d)
+	return decay
+
+
+## DodgeProcRider: each successful dodge applies the riders' effects to the player.
+func _apply_dodge_effects() -> void:
+	if _inventory == null:
+		return
+	for inst in _inventory.get_all_equipped_instances():
+		for effect in inst.dodge_effects():
+			(effect as Effect).apply(self, self)
+
+
+## The target mode an action actually resolves with. Hyperfocus (a widening status) turns a
+## SINGLE_ENEMY attack or power into ALL_ENEMIES; spells and SELF actions are never widened.
+func effective_target_mode(action: ActionData) -> ActionData.TargetMode:
+	if action.target_mode == ActionData.TargetMode.SINGLE_ENEMY \
+			and (action is AttackData or action is PowerData) and has_widened_targeting():
+		return ActionData.TargetMode.ALL_ENEMIES
+	return action.target_mode
+
+
+## AoeAttackProcRider: each attack that hits all enemies applies the riders' effects to the player.
+func _apply_aoe_attack_effects() -> void:
+	if _inventory == null:
+		return
+	for inst in _inventory.get_all_equipped_instances():
+		for effect in inst.aoe_attack_effects():
+			(effect as Effect).apply(self, self)
 
 
 ## Rolls whether an incoming enemy SPELL move is absorbed (SpellAbsorbRider). Chances add, capped at 1.
@@ -1245,6 +1308,7 @@ func _rebuild_slot_actions() -> void:
 	_rebuild_innate_spell_names()
 	_build_hand_actions(ActionSlot.MAINHAND, Enums.Slot.WEAPON)
 	_build_hand_actions(ActionSlot.OFFHAND, Enums.Slot.OFFHAND)
+	_build_granted_mainhand_attacks()
 	_build_granted_offhand_attacks()
 	_build_power_actions()
 	slot_actions_changed.emit()
@@ -1273,6 +1337,16 @@ func _build_power_actions() -> void:
 			continue
 		register_action(power_data.display_name, _do_power, ActionSlot.POWER)
 		_powers.append(power_data)
+
+
+## Adds every equipped item's MainhandAttackRider attacks to the MAINHAND row, after the main weapon's
+## own moveset (or the unarmed strike). Keyed by name, so an attack granted twice registers once.
+func _build_granted_mainhand_attacks() -> void:
+	for inst in _inventory.get_all_equipped_instances():
+		for atk in inst.granted_mainhand_attacks():
+			if _slot_actions[ActionSlot.MAINHAND].has(atk.display_name):
+				continue
+			_register_slot_attack(ActionSlot.MAINHAND, atk)
 
 
 ## Adds every equipped item's OffhandAttackRider attacks to the OFFHAND row, alongside whatever the

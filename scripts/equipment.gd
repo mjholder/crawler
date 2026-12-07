@@ -78,33 +78,33 @@ func _make_proc_handler(proc: ProcDef, owner: Node) -> Callable:
 	match proc.trigger:
 		&"player_attack_hit":
 			var to_owner := proc.apply_to_owner
-			return func(_atk: AttackData, targets: Array) -> void:
+			return func(payload: Dictionary) -> void:
 				if not _roll_chance(chance_expr, owner):
 					return
 				if to_owner:
 					effect.apply(owner, owner)
 				else:
-					for t in targets:
+					for t in payload["targets"]:
 						effect.apply(owner, t)
-		&"player_damaged", &"player_healed":
-			return func(_amount: float) -> void:
-				if not _roll_chance(chance_expr, owner):
-					return
-				effect.apply(owner, owner)
 		&"enemy_attack_hit":
-			return func(enemy: Enemy, _dmg: float) -> void:
+			return func(payload: Dictionary) -> void:
 				if not _roll_chance(chance_expr, owner):
 					return
-				effect.apply(owner, enemy)
-		&"enemy_died":
-			return func(_enemy: Enemy) -> void:
+				effect.apply(owner, payload["enemy"])
+		&"player_dodged":
+			var to_owner := proc.apply_to_owner
+			return func(payload: Dictionary) -> void:
 				if not _roll_chance(chance_expr, owner):
 					return
-				effect.apply(owner, owner)
+				var attacker := payload.get("enemy") as Enemy
+				if to_owner or attacker == null:
+					effect.apply(owner, owner)
+				else:
+					effect.apply(owner, attacker)
 		_:
-			# Signals with no relevant payload: fire effect on owner.
-			# Godot drops extra signal args silently, so this works for any signal.
-			return func() -> void:
+			# Every other trigger fires the effect on the owner and ignores the payload. Bus
+			# signals all take one Dictionary, so this handler fits any of them.
+			return func(_payload: Dictionary) -> void:
 				if not _roll_chance(chance_expr, owner):
 					return
 				effect.apply(owner, owner)

@@ -34,7 +34,7 @@ here; `make guide-check` fails on any field without one.
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
 - [TagData](#tagdata)
-- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider](#riderdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, MainhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider, DodgeDecayRider, DodgeProcRider, AoeAttackProcRider, CritDamageRider, CritProcRider](#riderdata)
 - [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
@@ -642,6 +642,12 @@ Every rider has these base fields:
 |---|---|---|---|
 | `attack` | An attack added to the player's offhand action row while this item is equipped (any slot), alongside whatever the offhand already offers — even under a two-hander's locked offhand. Using it spends the offhand action; its own `cooldown` applies. | Resource picker (`AttackData`) | `sucker_punch.tres` |
 
+#### MainhandAttackRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `attack` | An attack added to the player's mainhand action row while this item is equipped (any slot), after the main weapon's own attacks (or the unarmed strike). Using it spends the mainhand action; its own `cooldown` applies. The mainhand twin of OffhandAttackRider. | Resource picker (`AttackData`) | `scale_sucker_punch.tres` |
+
 #### StatusStackRider
 
 | Field | In-game meaning | Widget | Example |
@@ -665,6 +671,36 @@ Every rider has these base fields:
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `chance` | Chance (0 to 1) that an enemy move marked as a spell (`move_type` SPELL) is absorbed. The move does nothing, and the wearer restores MP equal to the damage it would have dealt, before armor. Physical moves are never absorbed. Chances from several items add, up to 1. | Float | `0.25` |
+
+#### DodgeDecayRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `decay` | Share of the dodge chance each successful dodge removes for the rest of the round. Normally every dodge halves it (0.5); a 0.33 rider leaves two thirds after each dodge. With several riders the lowest decay is used. | Float | `0.33` |
+
+#### DodgeProcRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `effect` | Effect applied to the wearer every time they dodge an attack. Pair it with a `BuffEffect` of `duration` -1 for a stat that builds up through a fight. | Resource picker (`Effect`) | `buff_agi_1_combat.tres` |
+
+#### AoeAttackProcRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `effect` | Effect applied to the wearer each time they make an attack that hits all enemies: an attack whose target is all enemies (e.g. Cleave), or a single-target attack widened by a status such as Hyperfocus. Fires once per attack, not once per enemy hit. | Resource picker (`Effect`) | `apply_enrage.tres` |
+
+#### CritDamageRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `bonus` | Added to the wearer's crit damage multiplier. Crits normally deal 2× damage; a 0.5 rider makes them 2.5×. Only damage changes: a crit still doubles status stacks. Several riders add together. | Float | `0.5` |
+
+#### CritProcRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `effects` | Pool of effects. Each time the wearer crits a living enemy with an attack, spell or power, one effect is picked at random and applied to that enemy (not crit-boosted). Once per enemy crit, so an AOE crit on three enemies rolls three times. | Resource list (`Effect`) | `[apply_poison.tres, apply_stun.tres, …]` |
 
 ---
 
@@ -738,9 +774,10 @@ is needed.
 | `stat` | Which stat is buffed. | Enum dropdown (Enums.Stat) | `STRENGTH (0)`, `DEFENSE (1)` |
 | `amount_expression` | Flat amount added to the stat. Evaluated against the target. | Text | `"20"`, `"spirit * 0.5"` |
 | `duration` | Turns the buff lasts, counted at the start of the holder's turn. `-1` = until combat ends. | Integer | `1` (default) |
+| `tag` | Status tag override. Empty = the shared `buff_<stat>` tag, so all buffs on one stat merge. Set a distinct tag to keep this buff separate, such as a fight-long stacking buff that would otherwise make a 1-turn buff on the same stat permanent. | Text (StringName) | `dodge_momentum_agi` |
 | `icon` | Icon shown in the status strip. Empty = the shared regen icon. | Asset picker (Texture2D) | |
 
-Applying a buff on the same stat again before it wears off adds to the live
+Applying a buff on the same stat (and same `tag`) again before it wears off adds to the live
 amount (two +20 STR buffs = +40 STR) and keeps the longer remaining duration. A crit
 doubles the amount, not the duration.
 
@@ -764,6 +801,19 @@ off at the next round's armor refresh. Author on a `SELF` attack.
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `amount_expression` | Flat armor added for this round. Evaluated against the bracing combatant. | Text | `"defense * 0.5"` |
+
+#### BolsterEffect
+
+A brace that outlasts the round (Scale's Adaptive Scales). It adds `amount_expression` armor right
+away, like BraceEffect, then applies `status_data` with that many stacks. Give that status
+`armor_refresh_add` 1 and `duration` 1, and the same amount is added again at the holder's next
+armor refill. Granted on the enemy's turn, the bonus lasts through the next enemy round. Repeat
+applications add up.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `amount_expression` | Armor added now, and the number of stacks of `status_data` applied. Evaluated against the source. | Text | `"5"` |
+| `status_data` | Status that carries the bonus into the next armor refill. Set its `armor_refresh_add` to 1 so each stack is 1 armor. | Resource picker (`StatusData`) | `adaptive_scales.tres` |
 
 #### TempHpEffect
 
@@ -861,8 +911,13 @@ to a combatant.
 | `persistence` | `COMBAT` statuses clear when the fight ends; `PERSISTENT` ones (from gear or backgrounds) last the whole run. | Enum dropdown | `COMBAT (0)`, `PERSISTENT (1)` |
 | `suppresses_armor_refresh` | Shatter: while held, the holder's armor doesn't refill at the start of the round. | Checkbox | `false` |
 | `incoming_attack_multiplier` | Multiplies attack damage the holder takes (damage-over-time ticks are unaffected). `1.5` = vulnerable, `0.5` = warded. | Float | `1.0` |
-| `outgoing_attack_add` | Flat amount added to each direct hit the holder deals, before crits, never below 0 (damage-over-time ticks are unaffected). Negative = blunted. Not multiplied by stacks. | Float | `-10.0` |
+| `outgoing_attack_add` | Flat amount added to each direct hit the holder deals, before crits, never below 0 (damage-over-time ticks are unaffected). Negative = blunted. Not multiplied by stacks unless `outgoing_add_per_stack` is on. | Float | `-10.0` |
+| `outgoing_add_per_stack` | Enrage: multiplies `outgoing_attack_add` by the stacks held, so each re-application raises the bonus instead of just refreshing it. | Checkbox | `true` for Enrage |
+| `armor_refresh_add` | Armor added on top of DEF each time the holder's armor refills, per stack. Pair with `duration` 1 (not `expires_on_turn_start`) to carry a bonus into the next round. | Float | `1.0` |
+| `crit_damage_add` | Keen Edge: added to the holder's crit damage multiplier, per stack (`0.05` = +5%). Damage only. | Float | `0.05` |
+| `widens_to_all_enemies` | Hyperfocus: while the **player** holds this status, their single-target attacks and powers hit every enemy. Spells are unaffected. | Checkbox | `false` |
 | `on_hit_effect` | Imbue: while the **player** holds this status, every weapon hit applies this effect to each target struck. | Resource (inline or ref) | `apply_blunted.tres` |
+| `on_dodge_effect` | Parry: while the **player** holds this status, every attack they dodge applies this effect to the attacking enemy. | Resource (inline or ref) | `damage_20_plus_half_agi.tres` |
 | `subscriptions` | Game signal → Effect bindings active only while the status is held (e.g. retaliate on `player_damaged`). Per-turn effects belong in `on_tick` instead. | Subscriptions editor | `{ "player_damaged": <DamageEffect> }` |
 
 Re-applying a status always adds to one instance's stacks; a crit doubles the stacks granted.

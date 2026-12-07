@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PowerRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/powers/high_kick.tres" id="2_power"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "High Kick"
+description = "Studded set legendary (feet). Grants the High Kick power."
+rarity = 4
+power = ExtResource("2_power")

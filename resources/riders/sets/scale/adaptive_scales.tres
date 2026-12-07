@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DodgeProcRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/dodge_proc_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/bolster_5_adaptive.tres" id="2_ref"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Adaptive Scales"
+description = "Scale set legendary (legs). Each successful dodge grants 5 armor now and 5 more armor at the next round's refill."
+rarity = 4
+effect = ExtResource("2_ref")
