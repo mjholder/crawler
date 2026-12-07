@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/chest_wizard.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Quilted Gambeson"
+description = "A thick quilted coat stitched in diamond rows. It soaks up blows."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 10.0,
+2: 10.0
+}
+slot = 4
+price = 90
+base_rarity = 2

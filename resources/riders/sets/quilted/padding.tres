@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="InnateSpellRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/innate_spell_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/spells/padding.tres" id="2_spell"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Padding"
+description = "Quilted set legendary. Grants the Padding spell to any casting hand without a prep slot."
+rarity = 4
+spell = ExtResource("2_spell")

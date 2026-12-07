@@ -47,6 +47,15 @@ func get_power_add() -> float:
 	return total
 
 
+## Flat bonus to outgoing direct-hit damage from active statuses (negative = blunted). Read by
+## DamageEffect._roll_damage on the hit's source.
+func get_outgoing_attack_add() -> float:
+	var total: float = 0.0
+	for instance in _active_statuses:
+		total += instance.data.outgoing_attack_add
+	return total
+
+
 ## Additive attack-coefficient buff from active statuses (0.0 = none). Folded into the `coeff`
 ## that Player.weapon_context_for hands each hit: coeff = (base_K + this) * get_attack_coeff_mult().
 func get_attack_coeff_add() -> float:
@@ -318,7 +327,8 @@ func apply_status_save_array(arr: Array) -> void:
 ## the blessing pattern (player.gd add_blessing). Handlers fire effect.apply(source, bearer).
 ## No-op when no bus is injected or the status declares no subscriptions.
 func _wire_status_subscriptions(instance: StatusInstance) -> void:
-	if _status_bus == null or instance.data.subscriptions.is_empty():
+	var on_hit := instance.data.on_hit_effect as Effect
+	if _status_bus == null or (instance.data.subscriptions.is_empty() and on_hit == null):
 		return
 	var sub := Subscription.new()
 	var bearer := self
@@ -328,6 +338,11 @@ func _wire_status_subscriptions(instance: StatusInstance) -> void:
 		if effect == null:
 			continue
 		sub.add(Signal(_status_bus, trigger), func() -> void: effect.apply(src, bearer))
+	# Imbue: the player's weapon hits carry the effect onto each struck target.
+	if on_hit != null and bearer is Player and _status_bus.has_signal(&"player_attack_hit"):
+		sub.add(Signal(_status_bus, &"player_attack_hit"), func(_atk: AttackData, targets: Array) -> void:
+			for t in targets:
+				on_hit.apply(bearer, t))
 	instance._subscription = sub
 
 

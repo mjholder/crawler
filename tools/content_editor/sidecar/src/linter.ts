@@ -16,6 +16,8 @@ const ALLOWED_VARS = new Set([
   "luck",
   "max_health",
   "health",
+  // The bearer's current armor buffer (what's left this round) — e.g. Plate's Headbutt.
+  "armor",
   // Weapon-anatomy context — supplied for weapon basic-attack effects (game.gd builds it
   // via player.weapon_context_for). The uniform damage form is `power * coeff + scale * scaling`:
   //   power   — the weapon's flat authored power (WeaponData.power, composed with smithing)

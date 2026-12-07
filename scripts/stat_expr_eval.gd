@@ -3,14 +3,14 @@ extends RefCounted
 
 ## Evaluates a GDScript Expression string against a character node's stats.
 ## Available variables: strength, defense, constitution, agility, spirit, luck, max_health, health,
-## plus weapon-anatomy variables power, scaling, scale, coeff (bound from the optional `context`
+## armor (the node's current armor buffer, what's left this round), plus weapon-anatomy variables power, scaling, scale, coeff (bound from the optional `context`
 ## dict — the acting weapon's effective power/scaling, its scaling stat's value, and the resolved
 ## per-attack coefficient). power/scaling/scale default to 0 when absent; `coeff` defaults to 1.0
 ## since it is a MULTIPLIER (its identity is 1, not 0).
 
 const VARS := [
 	"strength", "defense", "constitution", "agility", "spirit", "luck",
-	"max_health", "health", "power", "scaling", "scale", "coeff"
+	"max_health", "health", "power", "scaling", "scale", "coeff", "armor"
 ]
 
 var _expr: Expression = null
@@ -55,4 +55,6 @@ func _build_values(node: Node, context: Dictionary = {}) -> Array:
 	values.append(float(context.get("scale", 0.0)))
 	# `coeff` is a multiplier, so its absent-default is 1.0 (identity), not 0.0.
 	values.append(float(context.get("coeff", 1.0)))
+	var ar = node.get("armor") if node != null else null
+	values.append(float(ar) if ar != null else 0.0)
 	return values

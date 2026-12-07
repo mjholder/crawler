@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" path="res://scripts/player_class_data.gd" id="1_script"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mage/hex_rod.tres" id="2_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/mage_gloves.tres" id="3_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/arcane_boots.tres" id="4_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/arcane_legwraps.tres" id="5_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/apprentice_robes.tres" id="6_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/mage_hood.tres" id="7_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_gloves_common.tres" id="3_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_slippers_common.tres" id="4_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_leggings_common.tres" id="5_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_robe_common.tres" id="6_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_hood_common.tres" id="7_new"]
 [ext_resource type="Resource" path="res://resources/spells/enfeeble.tres" id="8_new"]
 [ext_resource type="Resource" path="res://resources/spells/wither.tres" id="9_new"]
 

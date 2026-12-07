@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_10_plus_str.tres" id="2_dmg"]
+[ext_resource type="Resource" path="res://resources/effects/apply_stun.tres" id="3_stun"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Sucker Punch"
+description = "A gauntleted jab from the off hand. Deals 10 + STR damage and Stuns the target."
+target_mode = 0
+cooldown = 3
+effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_stun")])

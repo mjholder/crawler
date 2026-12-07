@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1_script"]
+[ext_resource type="Resource" uid="uid://dq16uaw0od2a3" path="res://resources/effects/power_damage.tres" id="2_effect"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Steel Tempest"
+description = "Unspool a storm of razor wire. Deals 80 damage to every enemy."
+mana_cost = 60.0
+power = 80.0
+target_mode = 1
+cooldown = 1
+effects = Array[Resource]([ExtResource("2_effect")])

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/brace_40.tres" id="2_effect"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Ironweave"
+description = "Draw the steel threads tight around you. Gain +40 armor until your next turn."
+mana_cost = 30.0
+target_mode = 2
+cooldown = 1
+effects = Array[Resource]([ExtResource("2_effect")])

@@ -2,8 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/player_class_data.gd" id="1_pcd"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mage/pyre_scepter.tres" id="2_scepter"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/mage/apprentice_robes.tres" id="3_robes"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_sabatons.tres" id="4_sabatons"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/silk/silk_robe_common.tres" id="3_robes"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_sabatons_common.tres" id="4_sabatons"]
 [ext_resource type="Resource" path="res://resources/spells/flicker.tres" id="5_flicker"]
 
 [resource]

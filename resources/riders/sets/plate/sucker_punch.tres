@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="OffhandAttackRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/offhand_attack_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/attacks/sucker_punch.tres" id="2_attack"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Sucker Punch"
+description = "Plate set legendary (hands). Grants the Sucker Punch offhand attack."
+rarity = 4
+attack = ExtResource("2_attack")

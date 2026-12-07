@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ManaCapacityRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/mana_capacity_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Deep Reservoir"
+description = "Steelweave set legendary. Max MP +0.5 x SPI."
+rarity = 4
+spi_multiplier = 0.5

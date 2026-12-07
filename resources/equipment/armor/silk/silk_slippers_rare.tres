@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/boots_wizard.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Silk Slippers"
+description = "Soft-soled slippers. Quiet, quick and light."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 2.0,
+5: 7.0
+}
+slot = 2
+price = 66
+base_rarity = 2

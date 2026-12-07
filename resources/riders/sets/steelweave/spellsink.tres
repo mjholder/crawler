@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SpellAbsorbRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_absorb_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Spellsink"
+description = "Steelweave set legendary. 25% chance to absorb an enemy spell, restoring MP equal to its damage instead."
+rarity = 4
+chance = 0.25

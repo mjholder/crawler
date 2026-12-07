@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SpellData" format=3]
+
+[ext_resource type="Script" path="res://scripts/spell_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/self_damage_25_true.tres" id="2_effect"]
+[ext_resource type="Resource" path="res://resources/effects/restore_mana_50.tres" id="3_effect"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Bloodlet"
+description = "Draw mana from your own blood. Lose 25 HP, ignoring armor; restore 50 MP."
+target_mode = 2
+cooldown = 2
+effects = Array[Resource]([ExtResource("2_effect"), ExtResource("3_effect")])

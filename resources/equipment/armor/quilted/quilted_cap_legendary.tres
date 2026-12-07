@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/helmet_wizard.png" id="2_tex"]
+[ext_resource type="Resource" path="res://resources/riders/sets/quilted/lucky_break.tres" id="9_rider"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Quilted Cap"
+description = "A padded cap of layered cloth. Warm, soft and surprisingly sturdy."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 12.0,
+4: 20.0
+}
+slot = 5
+price = 300
+base_rarity = 4
+default_riders = Array[RiderData]([ExtResource("9_rider")])

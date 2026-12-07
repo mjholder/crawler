@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StatusStackRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/status_stack_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Lingering Weave"
+description = "Silk set legendary. Every status you apply gains +1 stack."
+rarity = 4
+bonus_stacks = 1

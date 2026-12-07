@@ -95,7 +95,8 @@ func peek_next_move() -> EnemyMoveData:
 func _emit_attack() -> void:
 	var move := peek_next_move()
 	if move == null:
-		attack.emit(attack_damage)
+		# Patternless attack: apply Blunted here, since this path skips DamageEffect.
+		attack.emit(maxf(attack_damage + get_outgoing_attack_add(), 0.0))
 		return
 	move_performed.emit(move)
 	_pattern_index = (_pattern_index + 1) % pattern.moves.size()

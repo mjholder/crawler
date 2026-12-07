@@ -3,14 +3,24 @@
 [ext_resource type="Script" uid="uid://c01n2mwluug4a" path="res://scripts/shop_data.gd" id="1_l32en"]
 [ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="2_nmile"]
 [ext_resource type="Resource" path="res://resources/equipment/rings/iron_ring.tres" id="3_4lbli"]
-[ext_resource type="Resource" uid="uid://c3fdr75kpm7lo" path="res://resources/equipment/armor/plate/plate_sabatons.tres" id="4_vy8ti"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_sabatons_common.tres" id="4_vy8ti"]
 [ext_resource type="Resource" uid="uid://b6gtuqrhg7pcr" path="res://resources/equipment/armor/leather/leather_chest.tres" id="5_4snpc"]
-[ext_resource type="Resource" uid="uid://d1nvy8kmtr4df" path="res://resources/equipment/armor/plate/plate_gauntlets.tres" id="6_ddvdl"]
-[ext_resource type="Resource" uid="uid://dc0j3dtvh4on8" path="res://resources/equipment/armor/plate/plate_helm.tres" id="7_0w417"]
-[ext_resource type="Resource" uid="uid://bq5o044b4yvpf" path="res://resources/equipment/armor/plate/plate_greaves.tres" id="8_2gx12"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_gauntlets_common.tres" id="6_ddvdl"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_helm_common.tres" id="7_0w417"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_greaves_common.tres" id="8_2gx12"]
 [ext_resource type="Resource" uid="uid://b2df62wmsyqmd" path="res://resources/equipment/weapons/battle_axe.tres" id="9_8xg62"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/quilted/quilted_cap_common.tres" id="10_quilted"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/quilted/quilted_gambeson_common.tres" id="11_quilted"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/quilted/quilted_trousers_common.tres" id="12_quilted"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/quilted/quilted_mitts_common.tres" id="13_quilted"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/quilted/quilted_boots_common.tres" id="14_quilted"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_cowl_common.tres" id="15_steelweave"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_robe_common.tres" id="16_steelweave"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_leggings_common.tres" id="17_steelweave"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_gloves_common.tres" id="18_steelweave"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/steelweave/steelweave_boots_common.tres" id="19_steelweave"]
 
 [resource]
 script = ExtResource("1_l32en")
 shop_name = "Pete's Wares"
-stock = Array[ExtResource("2_nmile")]([ExtResource("3_4lbli"), ExtResource("4_vy8ti"), ExtResource("5_4snpc"), ExtResource("6_ddvdl"), ExtResource("7_0w417"), ExtResource("8_2gx12"), ExtResource("9_8xg62")])
+stock = Array[ExtResource("2_nmile")]([ExtResource("3_4lbli"), ExtResource("4_vy8ti"), ExtResource("5_4snpc"), ExtResource("6_ddvdl"), ExtResource("7_0w417"), ExtResource("8_2gx12"), ExtResource("9_8xg62"), ExtResource("10_quilted"), ExtResource("11_quilted"), ExtResource("12_quilted"), ExtResource("13_quilted"), ExtResource("14_quilted"), ExtResource("15_steelweave"), ExtResource("16_steelweave"), ExtResource("17_steelweave"), ExtResource("18_steelweave"), ExtResource("19_steelweave")])

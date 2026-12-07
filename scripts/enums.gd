@@ -78,6 +78,13 @@ const RARITY_COLORS := {
 	Rarity.LEGENDARY: Color("ffb300"),
 }
 
+# What kind of hit an action is. Enemy moves carry it (EnemyMoveData.move_type) so defenses can
+# key on it — e.g. SpellAbsorbRider only absorbs SPELL moves. Unauthored moves are PHYSICAL.
+enum MoveType {
+	PHYSICAL, # 0
+	SPELL     # 1
+}
+
 # Which hand(s) a weapon may be equipped into. Drives the equip UI's slot routing:
 # MAINHAND_ONLY / OFFHAND_ONLY force a slot; EITHER prompts the player to choose.
 enum HandRestriction {

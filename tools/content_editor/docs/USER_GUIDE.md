@@ -34,7 +34,7 @@ here; `make guide-check` fails on any field without one.
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
 - [TagData](#tagdata)
-- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider](#riderdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider](#riderdata)
 - [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
@@ -615,13 +615,56 @@ Every rider has these base fields:
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `spell` | A spell castable from the hand holding this item without using a prep slot. | Resource picker (`SpellData`) | `magic_missile.tres` |
+| `spell` | A spell castable without using a prep slot. On a weapon or offhand item it is castable from that hand; on armor or a ring it joins the castable list, so any hand holding a casting focus can cast it. | Resource picker (`SpellData`) | `magic_missile.tres` |
 
 #### PowerRider
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `power` | A power added to the player's Power action slot while this item is equipped (any slot or ring). | Resource picker (`PowerData`) | `smite.tres` |
+
+#### ArmorReflectRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `ratio` | Share of the enemy attack damage the player's armor absorbs that is dealt back to the attacker as a normal hit (its armor soaks it). Several reflect riders add together. | Float | `0.25` |
+
+#### StatusResistRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `status_tag` | Tag of the status to resist (matches `StatusData.tag`). | Text | `"stun"` |
+| `charges_per_combat` | How many applications of that status on the player are negated each fight. Charges refill when combat ends. | Integer | `1` |
+
+#### OffhandAttackRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `attack` | An attack added to the player's offhand action row while this item is equipped (any slot), alongside whatever the offhand already offers — even under a two-hander's locked offhand. Using it spends the offhand action; its own `cooldown` applies. | Resource picker (`AttackData`) | `sucker_punch.tres` |
+
+#### StatusStackRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `bonus_stacks` | Extra stacks added to every status the wearer applies, on enemies or on themselves, from any action (attacks, spells, powers, procs). Added before a crit doubles the stacks. On a stack-decaying status such as Stun, +1 stack is +1 turn. Unlike StackBonusRider, it is not limited to this item's own hits. | Integer | `1` |
+
+#### SpellPowerRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `flat_power` | Flat amount added to the `power` of every spell the wearer casts. Only damage spells read `power`, so heals and buffs are unaffected. | Float | `10.0` |
+
+#### ManaCapacityRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `spi_multiplier` | Extra max MP per point of the wearer's effective SPI. Max MP is normally SPI × 2; a 0.5 rider makes it SPI × 2.5. Several riders add together. | Float | `0.5` |
+
+#### SpellAbsorbRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `chance` | Chance (0 to 1) that an enemy move marked as a spell (`move_type` SPELL) is absorbed. The move does nothing, and the wearer restores MP equal to the damage it would have dealt, before armor. Physical moves are never absorbed. Chances from several items add, up to 1. | Float | `0.25` |
 
 ---
 
@@ -641,7 +684,8 @@ Deals damage to the target equal to the result of `damage_expression`.
 | `bypass_armor` | Only for damage-over-time ticks (when used as a status's `on_tick`): ticks go straight to HP, ignoring armor. Direct hits still respect armor. | Checkbox | `true` for poison/bleed |
 
 Available variables: `strength`, `defense`, `constitution`, `agility`,
-`spirit`, `luck`, `max_health`, `health`, plus the weapon-anatomy terms
+`spirit`, `luck`, `max_health`, `health`, `armor` (the current armor buffer, what's
+left this round), plus the weapon-anatomy terms
 `power`, `coeff`, `scale` and `scaling` (see [WeaponData](#weapondata)).
 
 Pierce is authored in quarters — `0.5` is the default for a piercing attack,
@@ -731,6 +775,15 @@ repeat grants stack. Player only. Author on a `SELF` action (e.g. the Unyielding
 |---|---|---|---|
 | `amount_expression` | Temporary HP granted. Evaluated against the source's stats. | Text | `"20"`, `"constitution * 0.2"` |
 
+#### ManaRestoreEffect
+
+Restores mana to the target, capped at max mana. Player only. Author on a `SELF` action (e.g. the
+Quilted set's Bloodlet spell).
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `amount_expression` | Mana restored. Evaluated against the source's stats. | Text | `"50"`, `"spirit * 0.5"` |
+
 #### StatusEffect
 
 Applies a pre-authored `StatusData` resource to the target.
@@ -808,6 +861,8 @@ to a combatant.
 | `persistence` | `COMBAT` statuses clear when the fight ends; `PERSISTENT` ones (from gear or backgrounds) last the whole run. | Enum dropdown | `COMBAT (0)`, `PERSISTENT (1)` |
 | `suppresses_armor_refresh` | Shatter: while held, the holder's armor doesn't refill at the start of the round. | Checkbox | `false` |
 | `incoming_attack_multiplier` | Multiplies attack damage the holder takes (damage-over-time ticks are unaffected). `1.5` = vulnerable, `0.5` = warded. | Float | `1.0` |
+| `outgoing_attack_add` | Flat amount added to each direct hit the holder deals, before crits, never below 0 (damage-over-time ticks are unaffected). Negative = blunted. Not multiplied by stacks. | Float | `-10.0` |
+| `on_hit_effect` | Imbue: while the **player** holds this status, every weapon hit applies this effect to each target struck. | Resource (inline or ref) | `apply_blunted.tres` |
 | `subscriptions` | Game signal → Effect bindings active only while the status is held (e.g. retaliate on `player_damaged`). Per-turn effects belong in `on_tick` instead. | Subscriptions editor | `{ "player_damaged": <DamageEffect> }` |
 
 Re-applying a status always adds to one instance's stacks; a crit doubles the stacks granted.
@@ -975,6 +1030,7 @@ One move an enemy can make on its turn.
 | `move_name` | Name of the move. | Text | `"Bite"` |
 | `description` | Description of what the move does. | Textarea | |
 | `target` | Who the move affects: the player, or the enemy itself. | Enum dropdown | `PLAYER (0)`, `SELF (1)` |
+| `move_type` | Whether the move is a physical attack or a spell. Spell moves can be absorbed by SpellAbsorbRider armor. Defaults to physical. | Enum dropdown | `PHYSICAL (0)`, `SPELL (1)` |
 | `effects` | Effects applied when the move is used, in order. | Array of `Effect` refs or inline | `[bite_damage.tres]` |
 | `icon` | Icon for the move. | Asset picker (Texture2D) | |
 | `sound` | Sound played when the move is used. | Asset picker (AudioStream) | |

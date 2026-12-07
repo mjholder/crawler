@@ -42,6 +42,35 @@
 			],
 			"script": "res://scripts/action_data.gd"
 		},
+		"ArmorReflectRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "ratio",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/armor_reflect_rider.gd"
+		},
 		"AttackChain": {
 			"extends": "",
 			"properties": [
@@ -624,6 +653,14 @@
 					"type": "enum"
 				},
 				{
+					"enum_values": {
+						"Physical": 0,
+						"Spell": 1
+					},
+					"name": "move_type",
+					"type": "enum"
+				},
+				{
 					"element_type": "Effect",
 					"name": "effects",
 					"type": "Array"
@@ -877,6 +914,79 @@
 				}
 			],
 			"script": "res://scripts/innate_spell_rider.gd"
+		},
+		"ManaCapacityRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "spi_multiplier",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/mana_capacity_rider.gd"
+		},
+		"ManaRestoreEffect": {
+			"extends": "Effect",
+			"properties": [
+				{
+					"name": "amount_expression",
+					"type": "String"
+				},
+				{
+					"name": "_eval",
+					"type": "Object"
+				}
+			],
+			"script": "res://scripts/mana_restore_effect.gd"
+		},
+		"OffhandAttackRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "attack",
+					"resource_type": "AttackData",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/offhand_attack_rider.gd"
 		},
 		"PatronSaintData": {
 			"extends": "",
@@ -1239,6 +1349,35 @@
 			],
 			"script": "res://scripts/skill_check_event_data.gd"
 		},
+		"SpellAbsorbRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "chance",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/spell_absorb_rider.gd"
+		},
 		"SpellData": {
 			"extends": "ActionData",
 			"properties": [
@@ -1288,6 +1427,35 @@
 				}
 			],
 			"script": "res://scripts/spell_data.gd"
+		},
+		"SpellPowerRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "flat_power",
+					"type": "float"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/spell_power_rider.gd"
 		},
 		"StackBonusRider": {
 			"extends": "RiderData",
@@ -1404,6 +1572,15 @@
 					"type": "float"
 				},
 				{
+					"name": "outgoing_attack_add",
+					"type": "float"
+				},
+				{
+					"name": "on_hit_effect",
+					"resource_type": "Resource",
+					"type": "Resource"
+				},
+				{
 					"key_type": "StringName",
 					"name": "subscriptions",
 					"type": "Dictionary",
@@ -1430,6 +1607,68 @@
 				}
 			],
 			"script": "res://scripts/status_effect.gd"
+		},
+		"StatusResistRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "status_tag",
+					"type": "StringName"
+				},
+				{
+					"name": "charges_per_combat",
+					"type": "int"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/status_resist_rider.gd"
+		},
+		"StatusStackRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "bonus_stacks",
+					"type": "int"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/status_stack_rider.gd"
 		},
 		"TagData": {
 			"extends": "",
@@ -1883,6 +2122,10 @@
 			"EITHER": 2,
 			"MAINHAND_ONLY": 0,
 			"OFFHAND_ONLY": 1
+		},
+		"Enums.MoveType": {
+			"PHYSICAL": 0,
+			"SPELL": 1
 		},
 		"Enums.NodeState": {
 			"AVAILABLE": 1,

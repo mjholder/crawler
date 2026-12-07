@@ -56,6 +56,15 @@ enum Persistence { COMBAT, PERSISTENT }
 # they pass is_attack=false to take_damage). 1.0 = no change, 1.5 = +50% taken, 0.5 = warded.
 @export var incoming_attack_multiplier: float = 1.0
 
+# Blunted: flat amount added to the bearer's outgoing direct-hit damage (DamageEffect rolls, before
+# the crit multiply, floored at 0). Negative = blunted (-10 = every hit deals 10 less). DoT ticks
+# are unaffected. Lives on the instance, not per stack, so re-applying refreshes rather than deepens.
+@export var outgoing_attack_add: float = 0.0
+
+# Imbue: while active on the PLAYER, every weapon hit (player_attack_hit) applies this Effect to
+# each struck target, with the bearer as source. Wired/unwired alongside `subscriptions`.
+@export var on_hit_effect: Resource = null
+
 # Signal-name (StringName) -> Effect. Wired to the game.gd lifecycle bus when the status is
 # applied and disconnected when it is removed/cleared (mirrors BlessingData.subscriptions).
 # Handlers fire effect.apply(source, bearer). Use for reactive statuses (e.g. retaliate

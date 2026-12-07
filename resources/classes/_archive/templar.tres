@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" path="res://scripts/player_class_data.gd" id="1_script"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mace.tres" id="2_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_gauntlets.tres" id="3_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_sabatons.tres" id="4_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_greaves.tres" id="5_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_chest.tres" id="6_new"]
-[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_helm.tres" id="7_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_gauntlets_common.tres" id="3_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_sabatons_common.tres" id="4_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_greaves_common.tres" id="5_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_breastplate_common.tres" id="6_new"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/plate/plate_helm_common.tres" id="7_new"]
 [ext_resource type="Resource" path="res://resources/spells/lay_on_hands.tres" id="8_new"]
 
 [resource]

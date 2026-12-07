@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/arms_left_wizard.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/arms_right_wizard.png" id="3_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Quilted Mitts"
+description = "Padded mitts with bare fingertips for spellwork."
+paper_doll_front = ExtResource("2_tex")
+paper_doll_back = ExtResource("3_tex")
+stat_modifiers = {
+1: 5.0,
+4: 8.0
+}
+slot = 1
+price = 168
+base_rarity = 3

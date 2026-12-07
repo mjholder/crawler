@@ -24,13 +24,26 @@ var _eval := StatExprEval.new()
 func apply(source: Node, target: Node, crit_mult: float = 1.0, context: Dictionary = {}) -> void:
 	if target == null or not target.has_method("take_damage"):
 		return
-	target.take_damage(_roll_damage(source, crit_mult, context), _roll_pierce(source, context), false, true, crit_mult > 1.0)
+	# Damage you deal yourself (Overcommit, Bloodlet) is a cost, not an attack: it can't be dodged
+	# and Vulnerable doesn't scale it.
+	var is_attack := source != target
+	target.take_damage(_roll_damage(source, crit_mult, context), _roll_pierce(source, context), false, is_attack, crit_mult > 1.0)
+
+
+## Public face of the direct-hit roll, for callers that need the amount without applying it
+## (spell absorb in game.gd converts it to MP instead of damage).
+func roll_amount(source: Node, crit_mult: float = 1.0, context: Dictionary = {}) -> float:
+	return _roll_damage(source, crit_mult, context)
 
 
 ## Direct-hit damage roll (crit-scaled). Shared by subclasses that build on the basic hit
 ## (ChainDamageEffect) so the damage formula lives in one place.
 func _roll_damage(source: Node, crit_mult: float, context: Dictionary) -> float:
-	return _eval.evaluate(damage_expression, source, context) * crit_mult
+	var base := _eval.evaluate(damage_expression, source, context)
+	# Blunted (or a flat outgoing bonus) shifts the base before the crit multiply.
+	if source != null and source.has_method("get_outgoing_attack_add"):
+		base = maxf(base + source.get_outgoing_attack_add(), 0.0)
+	return base * crit_mult
 
 
 ## Direct-hit armor-pierce roll (0–1 ratio; Combatant.take_damage clamps it).

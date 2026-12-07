@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StatusResistRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/status_resist_rider.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Steady Head"
+description = "Half-plate set legendary (head). Resist the first Stun each fight."
+rarity = 4
+status_tag = &"stun"
+charges_per_combat = 1

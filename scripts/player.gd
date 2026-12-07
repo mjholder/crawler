@@ -47,6 +47,8 @@ signal temp_hp_changed(current: float)
 ## A hit was (partly or wholly) soaked by temporary HP. fully_absorbed means no real HP was lost;
 ## total_amount is the whole hit (armor + temp HP soak) so a listener can show one number for it.
 signal temp_hp_absorbed(absorbed: float, fully_absorbed: bool, total_amount: float)
+## A status was negated by a StatusResistRider charge (e.g. the half-plate helm's stun resist).
+signal status_resisted(data: StatusData)
 
 # --- Stats ---
 @export var player_name: String = "Player"
@@ -89,6 +91,10 @@ var max_armor: float = 0.0
 # Temporary HP: soaks damage after armor, before health. Healing never restores it and it doesn't
 # raise max_health. Lasts until damage drains it or combat ends. Transient combat state — not saved.
 var temp_hp: float = 0.0
+# Armor-absorbed attack damage not yet reflected; game.gd drains it on enemy_attack_hit.
+var _reflectable_absorbed: float = 0.0
+# Status tag -> resist charges spent this combat (StatusResistRider).
+var _status_resists_used: Dictionary = {}
 # Successful dodges so far this round; dodge chance halves per prior dodge (see _roll_dodge).
 var _dodge_streak: int = 0
 var max_mana: float = 0.0
@@ -244,6 +250,8 @@ func reset_run_state() -> void:
 	armor = 0.0
 	max_armor = 0.0
 	temp_hp = 0.0
+	_reflectable_absorbed = 0.0
+	_status_resists_used.clear()
 	_dodge_streak = 0
 	_attack_animation_pending = false
 	_cast_animation_pending = false
@@ -394,6 +402,7 @@ func begin_turn() -> void:
 	_action_resolving = false
 	# Round start: full dodge chance and a fresh armor buffer for the round ahead.
 	_dodge_streak = 0
+	_reflectable_absorbed = 0.0
 	_tick_cooldowns()
 	# Last round's buffs wear off before the new armor buffer is computed.
 	expire_turn_start_statuses()
@@ -499,7 +508,8 @@ func spell_context_for(spell: SpellData) -> Dictionary:
 		# Flat power buffs (get_power_add) apply to casts too — the uniform term is (power + add) * coeff
 		# + scale*scaling. This is a temporary combat buff, NOT SPI scaling, so it does not conflict with
 		# mana-as-capacity's "SPI doesn't scale spell damage" (see journal/ideas/mana-as-capacity.md).
-		"power": spell.power + get_power_add(),
+		# SpellPowerRiders (Silk gloves) add flat power too; only damage spells read `power`.
+		"power": spell.power + get_power_add() + _equipped_spell_power_bonus(),
 		"scaling": 0.0,
 		"scale": 0.0,
 		"scale_stat": -1,  # no scaling stat; keeps the preview label from naming one
@@ -611,6 +621,8 @@ func reset_combat_state() -> void:
 		_cooldowns[action_slot].clear()
 		_used_slots[action_slot] = false
 	_clear_temp_hp()
+	_reflectable_absorbed = 0.0
+	_status_resists_used.clear()
 
 
 ## Adds to the temporary HP pool. Repeat grants stack; there is no cap.
@@ -631,10 +643,12 @@ func _clear_temp_hp() -> void:
 	temp_hp_changed.emit(temp_hp)
 
 
-## The offhand offers no action only when a two-handed weapon locks it and defines no
-## locked_offhand_attacks. An empty (unlocked) offhand still yields the unarmed punch.
+## The offhand offers no action only when a two-handed weapon locks it, defines no
+## locked_offhand_attacks, and no equipped item grants an offhand attack. An empty (unlocked) offhand still yields the unarmed punch.
 func _offhand_has_no_action() -> bool:
 	if not _inventory.is_slot_locked(Enums.Slot.OFFHAND):
+		return false
+	if not _granted_offhand_attacks().is_empty():
 		return false
 	var wdata := _inventory.get_equipped(Enums.Slot.WEAPON) as WeaponData
 	return wdata == null or wdata.locked_offhand_attacks.is_empty()
@@ -767,7 +781,8 @@ func _is_burst_bearer_defeated() -> bool:
 func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false, is_attack: bool = true, is_crit: bool = false) -> void:
 	if is_dead:
 		return
-	if _roll_dodge():
+	# Only attacks can be dodged; DoT ticks and self-inflicted costs always land.
+	if is_attack and _roll_dodge():
 		dodged.emit()
 		return
 	# Vulnerable/ward scales the incoming hit before armor soaks it — DoT ticks pass is_attack=false.
@@ -781,6 +796,8 @@ func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false,
 	if not bypass_armor:
 		net_amount = _apply_defense(amount, pierce)
 		armor_absorbed_amount = amount - net_amount
+		if is_attack:
+			_reflectable_absorbed += armor_absorbed_amount
 	net_amount = roundf(net_amount)  # HP is integral — round the applied delta, not the raw math
 	# Temp HP sits between armor and health. Pierce and armor-bypassing ticks skip armor, not this.
 	var temp_absorbed := minf(temp_hp, maxf(net_amount, 0.0))
@@ -803,6 +820,47 @@ func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false,
 		_die()
 	else:
 		_play_sfx(_hurt_player)
+
+
+## Returns and clears the armor-absorbed attack damage banked since the last drain. game.gd calls
+## this on enemy_attack_hit to size an ArmorReflectRider's reflect.
+func consume_reflectable_absorbed() -> float:
+	var out := _reflectable_absorbed
+	_reflectable_absorbed = 0.0
+	return out
+
+
+## Sum of every equipped ArmorReflectRider's ratio (0.0 = no reflect).
+func get_armor_reflect_ratio() -> float:
+	var total := 0.0
+	for inst in _inventory.get_all_equipped_instances():
+		for rider in inst.effective_riders():
+			if rider is ArmorReflectRider:
+				total += (rider as ArmorReflectRider).ratio
+	return total
+
+
+## A StatusResistRider charge negates the status outright; otherwise it applies as normal.
+func apply_status(data: StatusData, source: Node, stacks: int = 1, potency: int = 0) -> void:
+	if data != null and _try_resist_status(data.tag):
+		status_resisted.emit(data)
+		return
+	super(data, source, stacks, potency)
+
+
+func _try_resist_status(tag: StringName) -> bool:
+	if tag == &"" or _inventory == null:
+		return false
+	var charges := 0
+	for inst in _inventory.get_all_equipped_instances():
+		for rider in inst.effective_riders():
+			if rider is StatusResistRider and (rider as StatusResistRider).status_tag == tag:
+				charges += (rider as StatusResistRider).charges_per_combat
+	var used: int = _status_resists_used.get(tag, 0)
+	if used >= charges:
+		return false
+	_status_resists_used[tag] = used + 1
+	return true
 
 
 func heal(amount: float) -> void:
@@ -871,7 +929,7 @@ func _recalculate_max_mana() -> void:
 		return
 	var old_max := max_mana
 	var effective_spi := get_effective_stat(Enums.Stat.SPIRIT)
-	max_mana = effective_spi * mana_modifier
+	max_mana = effective_spi * (mana_modifier + _equipped_mana_capacity_bonus())
 	var delta := max_mana - old_max
 	if delta > 0.0:
 		mana += delta
@@ -990,7 +1048,65 @@ func get_castable_spells() -> Array[SpellData]:
 	for spell in _prepared_spells:
 		if spell != null and not result.has(spell):
 			result.append(spell)
+	# Innate spells granted by non-hand items (armor, rings) join the castable list, so any focus hand
+	# can cast them. Hand items keep their hand-local registration in _build_hand_actions.
+	for spell in _armor_granted_spells():
+		if not result.has(spell):
+			result.append(spell)
 	return result
+
+
+func _armor_granted_spells() -> Array[SpellData]:
+	var out: Array[SpellData] = []
+	if _inventory == null:
+		return out
+	var hands := [_inventory.get_equipped_instance(Enums.Slot.WEAPON), _inventory.get_equipped_instance(Enums.Slot.OFFHAND)]
+	for inst in _inventory.get_all_equipped_instances():
+		if hands.has(inst):
+			continue
+		for spell in inst.granted_innate_spells():
+			if spell is SpellData:
+				out.append(spell)
+	return out
+
+
+## Flat stacks every equipped StatusStackRider adds to each status the player applies (read by
+## StatusEffect.apply through the source node).
+func get_status_stack_bonus() -> int:
+	var total := 0
+	if _inventory == null:
+		return total
+	for inst in _inventory.get_all_equipped_instances():
+		total += inst.status_stack_bonus()
+	return total
+
+
+func _equipped_spell_power_bonus() -> float:
+	var total := 0.0
+	if _inventory == null:
+		return total
+	for inst in _inventory.get_all_equipped_instances():
+		total += inst.spell_power_bonus()
+	return total
+
+
+func _equipped_mana_capacity_bonus() -> float:
+	var total := 0.0
+	if _inventory == null:
+		return total
+	for inst in _inventory.get_all_equipped_instances():
+		total += inst.mana_capacity_bonus()
+	return total
+
+
+## Rolls whether an incoming enemy SPELL move is absorbed (SpellAbsorbRider). Chances add, capped at 1.
+func roll_spell_absorb() -> bool:
+	if _inventory == null:
+		return false
+	var chance := 0.0
+	for inst in _inventory.get_all_equipped_instances():
+		chance += inst.spell_absorb_chance()
+	return chance > 0.0 and randf() < minf(chance, 1.0)
 
 
 func _find_spell_by_name(name: String) -> SpellData:
@@ -1129,6 +1245,7 @@ func _rebuild_slot_actions() -> void:
 	_rebuild_innate_spell_names()
 	_build_hand_actions(ActionSlot.MAINHAND, Enums.Slot.WEAPON)
 	_build_hand_actions(ActionSlot.OFFHAND, Enums.Slot.OFFHAND)
+	_build_granted_offhand_attacks()
 	_build_power_actions()
 	slot_actions_changed.emit()
 
@@ -1156,6 +1273,23 @@ func _build_power_actions() -> void:
 			continue
 		register_action(power_data.display_name, _do_power, ActionSlot.POWER)
 		_powers.append(power_data)
+
+
+## Adds every equipped item's OffhandAttackRider attacks to the OFFHAND row, alongside whatever the
+## offhand itself offers (including a two-hander's locked offhand). Keyed by name, so an attack
+## granted twice registers once.
+func _build_granted_offhand_attacks() -> void:
+	for atk in _granted_offhand_attacks():
+		if _slot_actions[ActionSlot.OFFHAND].has(atk.display_name):
+			continue
+		_register_slot_attack(ActionSlot.OFFHAND, atk)
+
+
+func _granted_offhand_attacks() -> Array:
+	var out: Array = []
+	for inst in _inventory.get_all_equipped_instances():
+		out.append_array(inst.granted_offhand_attacks())
+	return out
 
 
 ## Populates one hand from the item in its slot. Attacks come from the item's `attacks`;

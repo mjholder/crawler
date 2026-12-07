@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="PlayerClassData" format=3]
+
+[ext_resource type="Script" path="res://scripts/player_class_data.gd" id="1_r"]
+[ext_resource type="Script" path="res://scripts/equipment_data.gd" id="2_r"]
+[ext_resource type="Script" path="res://scripts/consumable_data.gd" id="3_r"]
+[ext_resource type="Script" path="res://scripts/blessing_data.gd" id="4_r"]
+[ext_resource type="Resource" path="res://resources/equipment/weapons/battle_axe.tres" id="5_r"]
+[ext_resource type="Resource" path="res://resources/equipment/consumables/major_healing_potion.tres" id="6_r"]
+[ext_resource type="Resource" path="res://resources/equipment/consumables/throwing_bomb.tres" id="7_r"]
+[ext_resource type="Resource" path="res://resources/blessings/warriors_resolve.tres" id="8_r"]
+[ext_resource type="Resource" path="res://resources/equipment/rings/berserker_ring.tres" id="9_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_gauntlets_legendary.tres" id="10_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_boots_legendary.tres" id="11_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_chausses_legendary.tres" id="12_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_hauberk_legendary.tres" id="13_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_coif_legendary.tres" id="14_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_gauntlets_common.tres" id="15_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_boots_common.tres" id="16_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_chausses_common.tres" id="17_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_hauberk_common.tres" id="18_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_coif_common.tres" id="19_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_gauntlets_rare.tres" id="20_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_boots_rare.tres" id="21_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_chausses_rare.tres" id="22_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_hauberk_rare.tres" id="23_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_coif_rare.tres" id="24_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_gauntlets_epic.tres" id="25_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_boots_epic.tres" id="26_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_chausses_epic.tres" id="27_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_hauberk_epic.tres" id="28_r"]
+[ext_resource type="Resource" path="res://resources/equipment/armor/chain/chain_coif_epic.tres" id="29_r"]
+
+[resource]
+script = ExtResource("1_r")
+class_name_text = "Chain Tester"
+description = "DEBUG: Warrior equipped with Legendary chain. The Common, Rare and Epic chain sets are in the bag."
+strength = 25.0
+constitution = 15.0
+agility = 10.0
+spirit = 10.0
+luck = 15.0
+growth_rates = {
+0: 6.0,
+2: 3.0,
+5: 3.0
+}
+starting_equipped = {
+0: ExtResource("5_r"),
+1: ExtResource("10_r"),
+2: ExtResource("11_r"),
+3: ExtResource("12_r"),
+4: ExtResource("13_r"),
+5: ExtResource("14_r")
+}
+starting_rings = Array[ExtResource("2_r")]([ExtResource("9_r")])
+starting_bag = Array[ExtResource("2_r")]([ExtResource("15_r"), ExtResource("16_r"), ExtResource("17_r"), ExtResource("18_r"), ExtResource("19_r"), ExtResource("20_r"), ExtResource("21_r"), ExtResource("22_r"), ExtResource("23_r"), ExtResource("24_r"), ExtResource("25_r"), ExtResource("26_r"), ExtResource("27_r"), ExtResource("28_r"), ExtResource("29_r")])
+starting_consumables = Array[ExtResource("3_r")]([ExtResource("6_r"), ExtResource("7_r")])
+starting_blessings = Array[ExtResource("4_r")]([ExtResource("8_r")])

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="PowerData" format=3]
+
+[ext_resource type="Script" path="res://scripts/power_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/buff_agi_50_1t.tres" id="2_fx"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Sidestep"
+description = "A sudden, light-footed step. Gain +50 AGI until your next turn."
+target_mode = 2
+cooldown = 3
+power = 0
+effects = [ExtResource("2_fx")]

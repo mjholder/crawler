@@ -108,6 +108,7 @@ func _ready() -> void:
 	_gui.set_preview_source($Player)
 
 	_gui.character_created.connect(_on_character_created)
+	enemy_attack_hit.connect(_on_enemy_attack_hit_reflect)
 	_gui.continue_requested.connect(_on_continue_requested)
 	_gui.level_up_complete.connect(_on_level_up_complete)
 	_gui.quit_to_main_requested.connect(quit_to_main)
@@ -453,6 +454,8 @@ func set_player(p: Player) -> void:
 	player.armor_absorbed.connect(_on_player_armor_absorbed)
 	player.temp_hp_changed.connect(_gui.update_player_temp_hp)
 	player.temp_hp_absorbed.connect(_on_player_temp_hp_absorbed)
+	player.status_resisted.connect(func(d: StatusData) -> void:
+		_gui.log_message("You resist %s!" % d.display_name))
 	player.status_applied.connect(func(d: StatusData) -> void:
 		_gui.refresh_player_statuses(player.get_active_statuses())
 		_gui.log_message("You gain %s." % d.display_name))
@@ -491,6 +494,20 @@ func _on_player_temp_hp_absorbed(absorbed: float, fully_absorbed: bool, total_am
 	# Same one-number rule as armor: a full block (armor + temp HP) shows the gray total here.
 	if fully_absorbed:
 		_gui.spawn_player_armor_damage(total_amount)
+
+
+## ArmorReflectRider: both enemy attack paths emit enemy_attack_hit after the hit landed, so the
+## player's banked armor soak is complete here. The reflect is a normal hit on the attacker.
+func _on_enemy_attack_hit_reflect(enemy: Enemy, _damage: float) -> void:
+	var absorbed := player.consume_reflectable_absorbed()
+	var ratio := player.get_armor_reflect_ratio()
+	if absorbed <= 0.0 or ratio <= 0.0 or enemy == null or enemy.is_dead:
+		return
+	var reflect := roundf(absorbed * ratio)
+	if reflect <= 0.0:
+		return
+	_gui.log_message("Your armor reflects %d damage to %s." % [int(reflect), enemy.enemy_name])
+	enemy.take_damage(reflect)
 
 
 func _on_player_damaged(amount: float, is_crit: bool, total_amount: float) -> void:
@@ -549,6 +566,9 @@ func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 	var target: Node = enemy if move.target == EnemyMoveData.Target.SELF else player
 	# Enemies roll crit off their own LUCK (0 by default, so unauthored enemies never crit).
 	var crit_mult := Combatant.CRIT_MULTIPLIER if enemy.roll_crit() else 1.0
+	if target == player and move.move_type == Enums.MoveType.SPELL and player.roll_spell_absorb():
+		_absorb_spell_move(enemy, move, crit_mult)
+		return
 	Hit.resolve(move.effects, enemy, target, crit_mult)
 	var deals_damage := move.effects.any(func(e): return e is DamageEffect)
 	# Keep equipment retaliation procs firing (equipment.gd keys on enemy_attack_hit).
@@ -556,6 +576,17 @@ func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 	# so the amount here is unused by the proc — pass 0.0.
 	if move.target == EnemyMoveData.Target.PLAYER and deals_damage:
 		enemy_attack_hit.emit(enemy, 0.0)
+
+
+## SpellAbsorbRider: the whole spell move is negated — no damage, no statuses, no retaliation procs —
+## and the player restores MP equal to the damage it would have dealt (pre-armor, crit included).
+func _absorb_spell_move(enemy: Enemy, move: EnemyMoveData, crit_mult: float) -> void:
+	var total := 0.0
+	for effect in move.effects:
+		if effect is DamageEffect:
+			total += (effect as DamageEffect).roll_amount(enemy, crit_mult)
+	print("[ABSORB] %s's %s absorbed for %.0f MP" % [enemy.enemy_name, move.move_name, total])
+	player.restore_mana(total)
 
 
 func _on_player_slot_actions_changed() -> void:

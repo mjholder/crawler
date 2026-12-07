@@ -119,7 +119,7 @@ Always confirm against `get_schema(class)`, which reports the live enum tables.
   references and unknown variables in expression fields (`damage_expression`,
   `heal_expression`, `amount_expression`, `chance_expression`, `guard_expression`).
   Allowed expression variables: `strength`, `defense`, `constitution`, `agility`,
-  `spirit`, `luck`, `max_health`, `health`, plus the weapon-anatomy context vars
+  `spirit`, `luck`, `max_health`, `health`, `armor` (current armor buffer), plus the weapon-anatomy context vars
   `power`, `scaling`, `scale`, `coeff` (weapon attacks only), plus standard math builtins.
 
 ## Weapon damage expressions — use the uniform form, tweak the variables

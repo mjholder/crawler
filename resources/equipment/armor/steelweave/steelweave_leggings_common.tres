@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/legs_wizard.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Steelweave Leggings"
+description = "Steel-threaded leggings, stiff but protective."
+paper_doll_front = ExtResource("2_tex")
+stat_modifiers = {
+1: 5.0,
+4: 2.0
+}
+slot = 3
+price = 30
+base_rarity = 0

@@ -157,6 +157,43 @@ func potency_bonus() -> int:
 	return total
 
 
+## Flat stacks this item adds to every status its wearer applies (Σ StatusStackRider). Wearer-scoped,
+## unlike stack_bonus(), which only reaches this item's own hits.
+func status_stack_bonus() -> int:
+	var total := 0
+	for rider in effective_riders():
+		if rider is StatusStackRider:
+			total += (rider as StatusStackRider).bonus_stacks
+	return total
+
+
+## Flat power this item adds to every spell its wearer casts (Σ SpellPowerRider).
+func spell_power_bonus() -> float:
+	var total := 0.0
+	for rider in effective_riders():
+		if rider is SpellPowerRider:
+			total += (rider as SpellPowerRider).flat_power
+	return total
+
+
+## Extra max-MP multiplier on SPI this item grants its wearer (Σ ManaCapacityRider).
+func mana_capacity_bonus() -> float:
+	var total := 0.0
+	for rider in effective_riders():
+		if rider is ManaCapacityRider:
+			total += (rider as ManaCapacityRider).spi_multiplier
+	return total
+
+
+## Chance (0–1) this item absorbs an enemy SPELL move (Σ SpellAbsorbRider).
+func spell_absorb_chance() -> float:
+	var total := 0.0
+	for rider in effective_riders():
+		if rider is SpellAbsorbRider:
+			total += (rider as SpellAbsorbRider).chance
+	return total
+
+
 ## Spells granted directly to the item's hand, bypassing prep slots (from InnateSpellRider).
 func granted_innate_spells() -> Array:
 	var out: Array = []
@@ -176,6 +213,16 @@ func granted_powers() -> Array:
 			var power := (rider as PowerRider).power
 			if power != null:
 				out.append(power)
+	return out
+
+
+func granted_offhand_attacks() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is OffhandAttackRider:
+			var atk := (rider as OffhandAttackRider).attack
+			if atk != null:
+				out.append(atk)
 	return out
 
 
