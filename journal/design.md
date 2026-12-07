@@ -19,6 +19,84 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Enemy moves carry a MoveType (physical or spell)
+
+**Decision:** A new `Enums.MoveType { PHYSICAL, SPELL }` and `EnemyMoveData.move_type` (default PHYSICAL). Defenses can key on it. The first is `SpellAbsorbRider`: in `Game._on_enemy_move_performed`, a SPELL move aimed at the player rolls `Player.roll_spell_absorb()` (rider chances add, capped at 1). On success the whole move is negated: no damage, no statuses, no `enemy_attack_hit`, so no reflect or retaliation procs. The player restores MP equal to the move's rolled `DamageEffect` damage, crit included and before armor, through `DamageEffect.roll_amount`. A companion `ManaCapacityRider` adds `spi_multiplier` to `mana_modifier` in `Player._recalculate_max_mana`.
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The Steelweave robe's legendary is "25% chance to absorb enemy spell attack into MP", but enemies had no notion of a spell. Every move was just a list of effects.
+**Alternatives considered:** (a) A `bool is_spell` on `EnemyMoveData`. The user chose an enum so more kinds can be added later. (b) Infer "spell" from the effects. Nothing in an effect says magic. (c) Let the hit land and also grant MP. The user chose to negate it.
+**Rationale:** The enum lives in `Enums` rather than on `EnemyMoveData`, so `AttackData` and `SpellData` can adopt the same type later (for example a player-side "physical resist"). Absorbing in `game.gd` keeps it next to where enemy moves are resolved, and skipping `Hit.resolve` means a status-only spell is also absorbed (for 0 MP).
+**Trade-offs / risks:** No enemy casts spells yet, so the robe is inert until spell moves are authored. Patternless enemy attacks (`Enemy.attack`) are always physical. Absorb is rolled before dodge, so a dodge-heavy caster loses nothing. Spell moves can still be dodged when not absorbed.
+
+---
+
+## Only attacks can be dodged
+
+**Decision:** `Player.take_damage` rolls dodge only when `is_attack` is true. DoT ticks and self-inflicted costs always land. `DamageEffect.apply` marks a hit as a non-attack when source == target, so self-costs (Overcommit, Bloodlet) are also not scaled by Vulnerable.
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The Quilted set gives +40 AGI, and Bloodlet's 25 HP cost was being dodged about 40% of the time. The roll ran on every `take_damage` call, so poison and bleed ticks could be "dodged" too.
+**Alternatives considered:** A separate `dodgeable` parameter on `take_damage`, which would keep DoT dodges. Rejected: there's no reason to dodge poison already in your veins, and `is_attack` already separates hits from ticks for Vulnerable and the reflect bank.
+**Rationale:** Dodge is AGI's answer to incoming blows. A cost you pay yourself shouldn't be avoidable, or the cost isn't a cost.
+**Trade-offs / risks:** High-AGI builds lose free DoT mitigation they had by accident.
+
+---
+
+## Armor can grant castable spells, status stacks and spell power
+
+**Decision:** Three additions for the Silk set's legendaries:
+- **Armor-granted innate spells join the castable list.** An `InnateSpellRider` on a non-hand item (armor, ring) adds its spell to `Player.get_castable_spells()`, so every hand holding a casting focus can cast it without a prep slot. Hand items keep their hand-local registration.
+- **`StatusStackRider`** (`bonus_stacks`) is wearer-scoped. `Player.get_status_stack_bonus()` sums it across all equipped items, and `StatusEffect.apply` adds it to every status the player is the source of, on enemies or on self, before the crit multiply.
+- **`SpellPowerRider`** (`flat_power`) adds to the `power` in `Player.spell_context_for`, so damage spells hit harder and heals and buffs don't change.
+
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The raw Silk notes give the robe an "innate spell" (Bolster, 25 MP), the hood "+1 to status effect stacks", and the gloves "attack spells gain flat +10 damage". `InnateSpellRider` only worked from a hand, and `StackBonusRider` only reached its own item's hits.
+**Alternatives considered:** (a) Register an armor spell in the mainhand row whatever is held, the way Sucker Punch always sits in the offhand row. It's always available, but it would hand a non-caster a spell row. (b) Put Bolster in the Power row with an MP cost. That blurs powers, which are cooldown-only. (c) Reuse `StackBonusRider` on armor. A weapon carrying one would then count twice, through the context and through the wearer. (d) Limit the hood to enemy statuses, or to DoTs only. The user chose "everything, self too".
+**Rationale:** The castable list is already how a focus exposes spells, so armor spells follow the existing caster rule. A separate wearer-scoped rider keeps the two stack levers distinct. Spell power rides the `power` variable that only damage spells read, so "attack spells" needs no spell tagging.
+**Trade-offs / risks:** +1 stack on Stun is a 2-turn stun. An armor spell is invisible without a focus. `SpellPowerRider` affects any expression that reads `power`, so a future spell that uses `power` for something other than damage would also get the bonus.
+
+---
+
+## Armor can grant offhand attacks; expressions can read the armor buffer
+
+**Decision:** Two small additions for the Plate set's legendaries:
+- **`OffhandAttackRider`** (`attack: AttackData`): while its item is equipped in any slot, the attack joins the player's OFFHAND action row next to whatever the offhand already offers, including a two-hander's locked offhand. Collected through `ItemInstance.granted_offhand_attacks()` and registered by `Player._build_granted_offhand_attacks()` after the hand build. It spends the offhand action and uses its own `cooldown`.
+- **`armor` expression variable:** `StatExprEval` exposes the node's current armor buffer, so a damage expression can scale with what's left of it (Headbutt = `armor`).
+
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The raw Plate notes list the gauntlets' Sucker Punch as an "Offhand" action, not a power, and Headbutt as "damage equal to current total armor".
+**Alternatives considered:** (a) Make Sucker Punch a power. That needs no code, but it would compete with Headbutt, Stand Firm and Sidestep for the one power action per round. (b) Grant it only when the offhand is empty, as a better punch. Then a shield or dagger would hide it. (c) Have Headbutt read max armor (DEF). It wouldn't care whether the buffer had been chewed through, which loses the "hit them before they hit you" timing.
+**Rationale:** The offhand row already has per-attack cooldowns, targeting and gating, so a rider that adds one more attack reuses all of it, mirroring `PowerRider`. Reading the live buffer gives Headbutt a decision: use it at full armor, or after Stand Firm.
+**Trade-offs / risks:** A granted offhand attack has no owning offhand weapon, but `_weapon_slot_owning_attack` still maps it to OFFHAND. Weapon-anatomy vars would read the offhand weapon if one were equipped, so granted attacks should use stat-only expressions. With an offhand weapon equipped, its animation plays for the granted attack. Headbutt at full legendary plate is large (~170 before enemy armor); tune it in playtests.
+
+---
+
+## Armor reflect banks absorbed damage on the player; imbues are statuses with an on-hit effect
+
+**Decision:** Three small mechanics, added for the Half-Plate set's legendary pieces:
+- **Armor reflect** (`ArmorReflectRider.ratio`): `Player.take_damage` banks the armor-absorbed share of each *attack* (not DoT ticks) in `_reflectable_absorbed`. `Game` drains the bank on `enemy_attack_hit` and deals `round(absorbed × Σ ratio)` to that enemy as a normal hit, soaked by its armor.
+- **Status resist** (`StatusResistRider`): `Player.apply_status` spends a per-combat charge to negate a status by tag and emits `status_resisted`.
+- **Imbue:** a status with the new `StatusData.on_hit_effect` applies that effect to every target of the player's weapon hits while it's held. Slugger's imbue applies **Blunted**, using the new `StatusData.outgoing_attack_add`, a flat shift to the bearer's direct-hit damage before crit, floored at 0.
+
+**Date:** 2026-12-06
+**Daily:** [[daily/2026-12-06]]
+**Context:** The Half-Plate legendaries ask for "reflect 25% of armor damage", "resist 1 stun per fight" and "imbue attacks with −X for 2 turns". `take_damage` has no attacker parameter. Enemy damage is flat in move expressions, so the existing STR-based weaken doesn't reduce it.
+**Alternatives considered:**
+- An attacker parameter on `take_damage`. That touches every damage call site.
+- Snapshotting `player.armor` around `Hit.resolve`. That misses the patternless `attack` path.
+- A per-instance proc on armor for reflect. Procs can't see the absorbed amount.
+- For Blunted, reusing weaken's −STR. That doesn't touch flat enemy damage.
+
+**Rationale:** Both enemy attack paths already emit `enemy_attack_hit` with the attacker *after* the hit lands, so a bank drained there needs no signature changes. A flat outgoing modifier is the only lever that reaches authored flat enemy damage. Putting imbue on `StatusData` reuses the existing wire/unwire lifecycle, so it expires cleanly.
+**Trade-offs / risks:**
+- The bank is cleared at round start and on combat reset. A player-side effect that hits the player with armor between enemy attacks would be reflected to the next attacker.
+- Reflect only fires on enemy *attacks* that land on the player. Enemy moves with no `DamageEffect` don't drain the bank until the next attack.
+- `on_hit_effect` is player-only and weapon-hit-only (not spells or powers).
+- `outgoing_attack_add` also applies to the player's own hits and self-damage if the player is ever Blunted.
+
 ## Stat buffs are steady X-for-Y-turns modifiers, not decaying stacks
 
 **Decision:** `BuffEffect` no longer builds a `stack_decays` status. A stat buff is a flat `+X` to one stat for `duration` turns (default **1**; `-1` = until combat ends), and the amount holds steady the whole time. Turns count off at the start of the bearer's turn, so duration 1 covers the rest of the current turn and the opponent's reply. The new `StatusData.expires_on_turn_start` flag marks this: such statuses skip `_tick_statuses` and are counted down by `Combatant.expire_turn_start_statuses()` at turn start. Re-applying a buff on the same stat adds to the live amount and keeps the longer duration. A crit doubles the amount, not the duration. Existing buff content keeps its authored durations.

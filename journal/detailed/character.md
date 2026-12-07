@@ -644,7 +644,7 @@ floor) and emits `armor_absorbed` for a combat-log line rather than a hurt flash
 
 **Agility — decaying dodge.** `_roll_dodge()` reads dodge chance as `AGI/100`, halved once
 per successful dodge already made this round (`_dodge_streak`, reset in `begin_turn()`).
-Only a *successful* dodge decays the chance. See [[design.md]] "DEF is a refreshing per-round
+Only a *successful* dodge decays the chance. Only attacks roll dodge (`is_attack`); DoT ticks and self-inflicted costs always land. See [[design.md]] "DEF is a refreshing per-round
 armor buffer; AGI dodge decays within a round" (2026-07-07). `armor`, `max_armor`, and
 `_dodge_streak` are transient combat state and are not saved.
 
