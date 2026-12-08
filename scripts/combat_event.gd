@@ -5,7 +5,8 @@ const DEFAULT_VICTORY_DIALOGUE := "res://resources/dialogue/post_combat_default.
 
 # --- Signals ---
 
-signal enemy_added(enemy: Enemy, total_expected: int)
+signal enemy_added(enemy: Enemy, slot: int, slot_count: int)
+signal reinforcement_arrived(enemy: Enemy)
 signal dialogue_trigger_fired(trigger_name: String, data: Dictionary)
 signal player_attacked(damage: float)
 signal enemy_turns_complete
@@ -32,6 +33,13 @@ var _current_turn_enemy: Enemy = null
 var _waves: Array = []
 var _current_wave_index: int = -1
 
+# --- Reinforcements ---
+
+# A wave with "max_active": N fields at most N enemies at once; the rest wait in _reserve and step
+# into a dead enemy's slot the moment it dies. Slots drive on-screen position (enemy_added).
+var _reserve: Array[PackedScene] = []
+var _slot_of: Dictionary = {}
+
 
 # --- Public API ---
 
@@ -50,6 +58,7 @@ func _on_enter(game: Node) -> void:
 	enemy_turn_ended.connect(game._on_combat_enemy_turn_ended)
 	enemy_move_performed.connect(game._on_enemy_move_performed)
 	wave_started.connect(game._on_combat_wave_started)
+	reinforcement_arrived.connect(game._on_combat_reinforcement_arrived)
 	wave_completed.connect(game._on_combat_wave_completed)
 	game.player_turn_started.connect(_on_round_started)
 	game._gui.set_sheathed(false)
@@ -67,6 +76,7 @@ func _on_exit(game: Node) -> void:
 	enemy_turn_ended.disconnect(game._on_combat_enemy_turn_ended)
 	enemy_move_performed.disconnect(game._on_enemy_move_performed)
 	wave_started.disconnect(game._on_combat_wave_started)
+	reinforcement_arrived.disconnect(game._on_combat_reinforcement_arrived)
 	wave_completed.disconnect(game._on_combat_wave_completed)
 	game.player_turn_started.disconnect(_on_round_started)
 	for enemy in _enemies:
@@ -130,11 +140,11 @@ func _start_next_wave() -> void:
 		if e.is_dead:
 			e.queue_free()
 	_enemies = _enemies.filter(func(e: Enemy) -> bool: return not e.is_dead)
+	for e in _slot_of.keys():
+		if not is_instance_valid(e) or e.is_queued_for_deletion():
+			_slot_of.erase(e)
 
-	_total_expected_enemies = 0
-	for entry in entries:
-		_total_expected_enemies += entry.get("count", 1)
-
+	var spawn_list: Array[PackedScene] = []
 	for entry in entries:
 		var scene_path: String = entry.get("scene", "")
 		if scene_path == "":
@@ -145,7 +155,16 @@ func _start_next_wave() -> void:
 			push_warning("CombatEvent: could not load scene '%s'" % scene_path)
 			continue
 		for i in range(entry.get("count", 1)):
-			add_enemy(packed.instantiate() as Enemy)
+			spawn_list.append(packed)
+
+	var max_active: int = wave.get("max_active", 0)
+	_reserve.clear()
+	if max_active > 0 and spawn_list.size() > max_active:
+		_reserve = spawn_list.slice(max_active)
+		spawn_list = spawn_list.slice(0, max_active)
+	_total_expected_enemies = spawn_list.size()
+	for packed in spawn_list:
+		add_enemy(packed.instantiate() as Enemy)
 
 
 # --- Phase Control ---
@@ -204,15 +223,30 @@ func _fire_trigger(trigger_name: String) -> void:
 
 # --- Enemy Management ---
 
-func add_enemy(enemy: Enemy) -> void:
+## `slot` -1 = next free position (today's index); a reinforcement passes its predecessor's slot.
+func add_enemy(enemy: Enemy, slot: int = -1) -> void:
 	enemy.enemy_name = "%s %d" % [enemy.enemy_name, _enemies.size() + 1]
 	print("[EVENT] Enemy added: %s (HP: %.0f)" % [enemy.enemy_name, enemy.max_health])
+	if slot < 0:
+		slot = _enemies.size()
+	_slot_of[enemy] = slot
 	_enemies.append(enemy)
 	$Enemies.add_child(enemy)
 	enemy.attack.connect(_on_enemy_attacked)
 	enemy.move_performed.connect(_on_enemy_move_performed.bind(enemy))
-	enemy.died.connect(_on_enemy_died)
-	enemy_added.emit(enemy, _total_expected_enemies)
+	enemy.died.connect(_on_enemy_died.bind(enemy))
+	enemy_added.emit(enemy, slot, _total_expected_enemies)
+
+
+## Fill a dead enemy's slot from the reserve. Synchronous, so the player's target list never
+## empties mid-action. The corpse stays in _enemies (live target refs stay valid) but is hidden
+## once its death animation ends so it doesn't overlap the newcomer.
+func _spawn_reinforcement(fallen: Enemy) -> void:
+	var packed: PackedScene = _reserve.pop_front()
+	fallen.death_finished.connect(fallen.hide, CONNECT_ONE_SHOT)
+	var enemy := packed.instantiate() as Enemy
+	add_enemy(enemy, _slot_of.get(fallen, 0))
+	reinforcement_arrived.emit(enemy)
 
 
 # --- Enemy Turn Loop ---
@@ -250,6 +284,7 @@ func _on_round_started(_payload: Dictionary) -> void:
 	for e in _enemies:
 		if not e.is_dead:
 			e.refresh_armor()
+			e.reset_dodge_streak()
 
 
 func _on_enemy_attacked(damage: float) -> void:
@@ -260,7 +295,10 @@ func _on_enemy_move_performed(move: EnemyMoveData, enemy: Enemy) -> void:
 	enemy_move_performed.emit(enemy, move)
 
 
-func _on_enemy_died() -> void:
+func _on_enemy_died(fallen: Enemy) -> void:
+	if not _reserve.is_empty():
+		_spawn_reinforcement(fallen)
+		return
 	var all_dead := _enemies.all(func(e: Enemy) -> bool: return e.is_dead)
 	if all_dead:
 		print("[EVENT] All enemies defeated!")

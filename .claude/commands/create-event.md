@@ -61,6 +61,8 @@ Output: `resources/events/combat/<name>.json`
 
 For a wave with dialogue trigger on clear, add `"on_clear_trigger": "on_mid"` to that wave object.
 
+For a stream of enemies (only N on the field, each death immediately replaced in the same spot), add `"max_active": N` to the wave object. E.g. `{ "max_active": 3, "enemies": [{ "scene": "res://scenes/rat.tscn", "count": 6 }] }`.
+
 ---
 
 ### DIALOGUE

@@ -514,6 +514,9 @@ func _make_status_icon(s: StatusInstance) -> Control:
 
 func _status_tooltip(s: StatusInstance) -> String:
 	var text := s.data.display_name
+	# Fortify's stacks are an armor pool, so name them as armor rather than a bare stack count.
+	if s.data.fortifies:
+		return "%s: %d armor" % [text, s.stacks]
 	if s.stacks > 1:
 		text += " x%d" % s.stacks
 	if s.data.duration != -1:

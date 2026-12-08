@@ -95,8 +95,6 @@ var temp_hp: float = 0.0
 var _reflectable_absorbed: float = 0.0
 # Status tag -> resist charges spent this combat (StatusResistRider).
 var _status_resists_used: Dictionary = {}
-# Successful dodges so far this round; each one cuts the dodge chance (see _roll_dodge).
-var _dodge_streak: int = 0
 var max_mana: float = 0.0
 var mana: float = 0.0
 var prep_slots: int = 0
@@ -162,8 +160,6 @@ const _UNARMED: AttackData = preload("res://resources/equipment/weapons/unarmed_
 # same weapon-anatomy path as any equipped weapon (fists aren't equippable, so it stays a bare
 # base — no upgrade/rarity/tags to compose).
 const _FISTS: WeaponData = preload("res://resources/equipment/weapons/fists.tres")
-# Share of the dodge chance each successful dodge this round removes (halving), absent a DodgeDecayRider.
-const DEFAULT_DODGE_DECAY := 0.5
 
 # --- Actions ---
 # Per-slot registries: action slot -> {action_name: Callable}. A mainhand "Strike" and an
@@ -254,7 +250,7 @@ func reset_run_state() -> void:
 	temp_hp = 0.0
 	_reflectable_absorbed = 0.0
 	_status_resists_used.clear()
-	_dodge_streak = 0
+	reset_dodge_streak()
 	_attack_animation_pending = false
 	_cast_animation_pending = false
 	is_dead = false
@@ -403,7 +399,7 @@ func begin_turn() -> void:
 	_used_slots[ActionSlot.POWER] = _powers.is_empty()
 	_action_resolving = false
 	# Round start: full dodge chance and a fresh armor buffer for the round ahead.
-	_dodge_streak = 0
+	reset_dodge_streak()
 	_reflectable_absorbed = 0.0
 	_tick_cooldowns()
 	# Last round's buffs wear off before the new armor buffer is computed.
@@ -884,23 +880,12 @@ func _die() -> void:
 	died.emit()
 
 
-## Dodge chance is (effective AGI as a percent) cut by the decay once per successful dodge
-## already made this round — halved by default, so a high-AGI build can't variance-dodge an entire
-## multi-attack round. Only a *successful* dodge decays the chance; the streak resets at round start.
-func _roll_dodge() -> bool:
-	var eff_agi := get_effective_stat(Enums.Stat.AGILITY)
-	var chance := minf(eff_agi / 100.0, 1.0) * pow(1.0 - _dodge_decay(), _dodge_streak)
-	if randf() < chance:
-		_dodge_streak += 1
-		return true
-	return false
-
-
 ## The armor buffer soaks incoming damage before HP; only the overflow bleeds through. A hit
 ## bigger than the remaining buffer pierces to HP, so immunity is impossible by construction.
 ## `pierce` is a 0–1 ratio: that share of the hit goes straight to HP and never touches the
 ## buffer; the remainder hits armor normally and overflows if the buffer is spent. Armor drains
 ## only by what it absorbs, so pierce is a strict upgrade — it can never reduce total HP damage.
+## Fortify (a persistent armor pool) soaks whatever the round buffer couldn't, before HP.
 func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	var ratio := clampf(pierce, 0.0, 1.0)
 	var to_hp := floorf(amount * ratio)      # bypasses armor entirely
@@ -909,6 +894,7 @@ func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	armor -= absorbed
 	if absorbed > 0.0:
 		armor_changed.emit(armor, max_armor)
+	absorbed += _absorb_fortify(remainder - absorbed)
 	return to_hp + (remainder - absorbed)
 
 

@@ -1,0 +1,21 @@
+{
+  "name": "hulking_skele",
+  "waves": [
+    {
+      "enemies": [
+        {
+          "scene": "res://scenes/hulking_skeleton.tscn",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": 60,
+    "gold": 40
+  },
+  "loot": {
+    "act": 1,
+    "tier": "high"
+  }
+}

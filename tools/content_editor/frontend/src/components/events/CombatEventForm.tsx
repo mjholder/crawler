@@ -5,7 +5,7 @@ import { FieldHelp } from "../FieldHelp.js";
 const HELP = "combat-and-boss-events";
 
 interface Enemy { scene: string; count: number }
-interface Wave { enemies: Enemy[]; on_clear_trigger?: string }
+interface Wave { enemies: Enemy[]; max_active?: number; on_clear_trigger?: string }
 interface Rewards { experience?: number; gold?: number }
 interface DialogueTriggers { on_start?: string; on_mid?: string; on_victory?: string }
 
@@ -151,6 +151,20 @@ function WaveCard({ index, wave, scenePaths, isBoss, onChange, onRemove, onNavig
         </div>
       ))}
       <button style={styles.addBtn} onClick={addEnemy}>+ Enemy</button>
+
+      {/* max_active: cap on simultaneous enemies; the rest reinforce dead slots */}
+      <div style={styles.triggerRow}>
+        <label style={styles.triggerLabel}>max_active<FieldHelp section={HELP} field="max_active" /></label>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          value={wave.max_active ?? ""}
+          placeholder="(all)"
+          onChange={(e) => onChange({ ...wave, max_active: parseInt(e.target.value, 10) || undefined })}
+          style={styles.countInput}
+        />
+      </div>
 
       {/* on_clear_trigger (for boss waves that fire dialogue mid-combat) */}
       {isBoss && (

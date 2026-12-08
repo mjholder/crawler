@@ -10,12 +10,19 @@ signal status_expired(data: StatusData)
 # distinct drops on the health bar rather than one instant drop.
 const BURST_STEP_DELAY := 0.3
 
+# Share of the dodge chance each successful dodge this round removes (halving). Player lowers it
+# with DodgeDecayRider via a _dodge_decay() override.
+const DEFAULT_DODGE_DECAY := 0.5
+
 # A critical hit doubles the whole hit: 2x damage AND 2x applied stacks (STACK-policy only).
 # Single source of truth so saints/backgrounds can bend it later.
 const CRIT_MULTIPLIER := 2.0
 
 # --- Status State ---
 var _active_statuses: Array[StatusInstance] = []
+
+# Successful dodges so far this round; each one cuts the dodge chance (see _roll_dodge).
+var _dodge_streak: int = 0
 
 # True only while clear_combat_statuses() is sweeping the board at end of combat. Lets
 # listeners tell a forced end-of-fight clear from a natural mid-fight expiry (both emit
@@ -76,6 +83,38 @@ func get_armor_refresh_add() -> float:
 	return total
 
 
+## Remaining Fortify armor: the summed stacks of every fortifying status (0.0 = none).
+func get_fortify() -> float:
+	var total: float = 0.0
+	for instance in _active_statuses:
+		if instance.data.fortifies:
+			total += instance.stacks
+	return total
+
+
+## Soaks up to `amount` from Fortify pools (stacks drained point-for-point) and returns what was
+## absorbed. A pool drained to 0 is removed like a natural expiry. Called by _apply_defense after
+## the per-round armor buffer has taken its share, so the persistent pool lasts longer.
+func _absorb_fortify(amount: float) -> float:
+	var absorbed: float = 0.0
+	var emptied: Array[StringName] = []
+	for instance in _active_statuses:
+		if amount - absorbed <= 0.0:
+			break
+		if not instance.data.fortifies or instance.stacks <= 0:
+			continue
+		var take := mini(instance.stacks, int(ceilf(amount - absorbed)))
+		instance.stacks -= take
+		absorbed += take
+		if instance.stacks <= 0:
+			emptied.append(instance.data.tag)
+		else:
+			status_ticked.emit(instance.data, instance.stacks)
+	for tag in emptied:
+		remove_status(tag)
+	return minf(absorbed, amount)
+
+
 ## Additive attack-coefficient buff from active statuses (0.0 = none). Folded into the `coeff`
 ## that Player.weapon_context_for hands each hit: coeff = (base_K + this) * get_attack_coeff_mult().
 func get_attack_coeff_add() -> float:
@@ -98,6 +137,29 @@ func get_attack_coeff_mult() -> float:
 ## the crit % literally is the luck number. Enemies with no LUCK never crit (chance 0).
 func roll_crit() -> bool:
 	return randf() < get_effective_stat(Enums.Stat.LUCK) / 100.0
+
+
+## Dodge chance is (effective AGI as a percent) cut by the decay once per successful dodge
+## already made this round — halved by default, so a high-AGI build can't variance-dodge an entire
+## multi-attack round. Only a *successful* dodge decays the chance; the streak resets at round start.
+## Shared by Player and Enemy; only attacks roll it (DoT ticks and self-costs always land).
+func _roll_dodge() -> bool:
+	var eff_agi := get_effective_stat(Enums.Stat.AGILITY)
+	var chance := minf(eff_agi / 100.0, 1.0) * pow(1.0 - _dodge_decay(), _dodge_streak)
+	if randf() < chance:
+		_dodge_streak += 1
+		return true
+	return false
+
+
+## Round start: restore the full dodge chance.
+func reset_dodge_streak() -> void:
+	_dodge_streak = 0
+
+
+## Per-dodge chance decay. Player overrides to let a DodgeDecayRider lower it.
+func _dodge_decay() -> float:
+	return DEFAULT_DODGE_DECAY
 
 
 ## `stacks` is how many stacks this application grants (a crit doubles it at the call site). One

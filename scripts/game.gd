@@ -1147,14 +1147,16 @@ func _on_gui_town_travel_requested() -> void:
 		(current_event as EndActEvent).on_travel_onward()
 
 
-func _on_combat_enemy_added(enemy: Enemy, total_expected: int) -> void:
+func _on_combat_enemy_added(enemy: Enemy, slot: int, slot_count: int) -> void:
 	enemy._status_bus = self
-	var index := (current_event as CombatEvent)._enemies.size() - 1
-	enemy.position = _calculate_enemy_position(index, total_expected)
+	enemy.position = _calculate_enemy_position(slot, slot_count)
 	_scale_sprite_to_viewport(enemy.get_node("Sprite"))
 	_gui.add_enemy_health_bar(enemy)
 	enemy.status_applied.connect(func(d: StatusData) -> void:
 		_gui.refresh_enemy_statuses(enemy, enemy.get_active_statuses())
+		if d.fortifies:
+			_gui.log_message("%s fortifies (%d armor)." % [enemy.enemy_name, int(enemy.get_fortify())])
+			return
 		_gui.log_message("%s is afflicted with %s." % [enemy.enemy_name, d.display_name]))
 	enemy.status_ticked.connect(func(_d: StatusData, _t: int) -> void: _gui.refresh_enemy_statuses(enemy, enemy.get_active_statuses()))
 	enemy.status_expired.connect(func(d: StatusData) -> void:
@@ -1175,6 +1177,10 @@ func _on_combat_enemy_added(enemy: Enemy, total_expected: int) -> void:
 		enemy_died.emit({"enemy": enemy})
 		if player.mana_on_kill > 0.0:
 			player.restore_mana(player.mana_on_kill))
+	enemy.dodged.connect(func() -> void:
+		_gui.log_message("%s dodges your attack!" % enemy.enemy_name))
+	enemy.interrupted.connect(func(move: EnemyMoveData) -> void:
+		_gui.log_message("%s's %s is broken — stunned!" % [enemy.enemy_name, move.move_name]))
 	enemy.attack.connect(func(damage: float) -> void:
 		enemy_attack_hit.emit({"enemy": enemy, "amount": damage}))
 	# Refresh targeting candidates if we're mid-targeting for enemies
@@ -1205,6 +1211,11 @@ func _on_combat_wave_started() -> void:
 	if state == Enums.TurnState.PLAYER_TURN and _targeting_action == "":
 		_refresh_action_bar()
 		_gui.set_player_turn(true)
+
+
+## Deferred so the arrival logs after the fallen enemy's "is slain." line.
+func _on_combat_reinforcement_arrived(enemy: Enemy) -> void:
+	_gui.log_message.call_deferred("%s scurries in." % enemy.enemy_name)
 
 
 func _on_combat_wave_completed() -> void:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyPatternData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_pattern_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/hulking_punch.tres" id="2_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/hulking_swipe.tres" id="3_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/hulking_wind_up.tres" id="4_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/hulking_slam.tres" id="5_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/hulking_roar.tres" id="6_new"]
+
+[resource]
+script = ExtResource("1_script")
+pattern_name = "Hulking Skele"
+description = "Punch → Swipe → Wind Up → SLAM → Roar (enrage), repeat. Drawing blood during the Wind Up stuns it through the slam, but it answers with a Fortifying Roar."
+moves = [ExtResource("2_new"), ExtResource("3_new"), ExtResource("4_new"), ExtResource("5_new"), ExtResource("6_new")]

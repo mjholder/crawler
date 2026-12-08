@@ -837,6 +837,20 @@
 					"type": "Array"
 				},
 				{
+					"name": "interruptible",
+					"type": "bool"
+				},
+				{
+					"name": "interrupt_status",
+					"resource_type": "StatusData",
+					"type": "Resource"
+				},
+				{
+					"element_type": "",
+					"name": "interrupt_moves",
+					"type": "Array"
+				},
+				{
 					"name": "icon",
 					"resource_type": "Texture2D",
 					"type": "Resource"
@@ -1783,6 +1797,10 @@
 				{
 					"name": "armor_refresh_add",
 					"type": "float"
+				},
+				{
+					"name": "fortifies",
+					"type": "bool"
 				},
 				{
 					"name": "widens_to_all_enemies",

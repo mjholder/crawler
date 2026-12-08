@@ -12,6 +12,10 @@ signal attack(damage: float)
 signal move_performed(move: EnemyMoveData)
 ## Per-round armor buffer (DEF-derived) changed — current/maximum. UI listens to draw it.
 signal armor_changed(current: float, maximum: float)
+## An attack missed this enemy on an AGI dodge roll.
+signal dodged
+## An interruptible move (wind-up) was broken by HP loss — the enemy is stunned and branches.
+signal interrupted(move: EnemyMoveData)
 
 # --- Stats ---
 @export var enemy_name: String = "Enemy"
@@ -21,6 +25,8 @@ signal armor_changed(current: float, maximum: float)
 @export var defense: float = 0.0
 ## Crit chance as a percent (LCK/100). 0 = never crits; author per-enemy to grant crits.
 @export var luck: float = 0.0
+## Dodge chance as a percent (AGI/100), decaying per successful dodge each round like the player's.
+@export var agility: float = 0.0
 
 # --- Behavior ---
 @export var pattern: EnemyPatternData = null
@@ -35,6 +41,12 @@ var is_dead: bool = false
 var _turn_pending: bool = false
 var _death_finished_emitted: bool = false
 var _pattern_index: int = 0
+# The interruptible move performed last turn, while its window (until this enemy next acts) is open.
+var _winding_up: EnemyMoveData = null
+# HP loss landed during the window; resolved at a safe point (see _resolve_interrupt).
+var _interrupt_pending: bool = false
+# Interrupt branch moves still to play before the pattern restarts at move 0.
+var _branch_queue: Array = []
 
 
 func _ready() -> void:
@@ -55,6 +67,9 @@ func take_turn() -> void:
 		# Died to the burn burst — let _process emit turn_ended so the turn loop advances.
 		_turn_pending = true
 		return
+	# A burn burst counts toward breaking a wind-up; the window closes once the enemy acts.
+	_resolve_interrupt()
+	_winding_up = null
 	if has_preventing_status():
 		print("[ENEMY] %s is stunned! Turn skipped." % enemy_name)
 		_turn_pending = true
@@ -87,6 +102,8 @@ func _begin_attack() -> void:
 ## pattern. Peeking does not advance the cursor — the move is consumed by
 ## _emit_attack(). Used for telegraphing the upcoming move on the HUD.
 func peek_next_move() -> EnemyMoveData:
+	if not _branch_queue.is_empty():
+		return _branch_queue.front() as EnemyMoveData
 	if pattern == null or pattern.moves.is_empty():
 		return null
 	return pattern.moves[_pattern_index] as EnemyMoveData
@@ -99,13 +116,43 @@ func _emit_attack() -> void:
 		attack.emit(maxf(attack_damage + get_outgoing_attack_add(), 0.0))
 		return
 	move_performed.emit(move)
-	_pattern_index = (_pattern_index + 1) % pattern.moves.size()
+	if not _branch_queue.is_empty():
+		_branch_queue.pop_front()
+		if _branch_queue.is_empty():
+			_pattern_index = 0  # interrupt branch done — the cycle starts over
+	else:
+		_pattern_index = (_pattern_index + 1) % pattern.moves.size()
+	if move.interruptible:
+		_winding_up = move
+
+
+## Breaks an open wind-up: applies the move's interrupt status (stun) and queues its branch moves.
+## No-op unless HP loss flagged it. Deferred from take_damage so a DoT tick can't mutate the status
+## list mid-iteration; take_turn also calls it directly so a turn-start burn breaks it in time.
+func _resolve_interrupt() -> void:
+	if not _interrupt_pending:
+		return
+	_interrupt_pending = false
+	var move := _winding_up
+	_winding_up = null
+	if move == null or is_dead:
+		return
+	print("[ENEMY] %s's %s is interrupted!" % [enemy_name, move.move_name])
+	if move.interrupt_status != null:
+		apply_status(move.interrupt_status, self)
+	_branch_queue = move.interrupt_moves.duplicate()
+	interrupted.emit(move)
 
 
 # --- Combat ---
 
 func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false, is_attack: bool = true, is_crit: bool = false) -> void:
 	if is_dead:
+		return
+	# Only attacks can be dodged; DoT ticks and self-inflicted costs always land.
+	if is_attack and _roll_dodge():
+		print("[ENEMY] %s dodged!" % enemy_name)
+		dodged.emit()
 		return
 	# Vulnerable/ward scales the incoming hit before armor soaks it — DoT ticks pass is_attack=false.
 	if is_attack:
@@ -116,6 +163,10 @@ func take_damage(amount: float, pierce: float = 0.0, bypass_armor: bool = false,
 	var net_amount: float = amount if bypass_armor else _apply_defense(amount, pierce)
 	net_amount = roundf(net_amount)  # HP is integral — round the applied delta, not the raw math
 	health -= net_amount
+	# Any HP loss during a wind-up's window breaks it (armor/Fortify soak doesn't count).
+	if net_amount > 0.0 and _winding_up != null and not _interrupt_pending:
+		_interrupt_pending = true
+		_resolve_interrupt.call_deferred()
 	print("  %s HP: %.0f / %.0f" % [enemy_name, health, max_health])
 	damaged.emit(net_amount, is_crit, roundf(amount))
 	_on_damaged(net_amount)
@@ -135,6 +186,8 @@ func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	armor -= absorbed
 	if absorbed > 0.0:
 		armor_changed.emit(armor, max_armor)
+	# Fortify (a persistent armor pool) soaks whatever the round buffer couldn't, before HP.
+	absorbed += _absorb_fortify(remainder - absorbed)
 	return to_hp + (remainder - absorbed)
 
 
@@ -156,6 +209,7 @@ func _get_base_stat(stat: Enums.Stat) -> float:
 	match stat:
 		Enums.Stat.DEFENSE: return defense
 		Enums.Stat.LUCK: return luck
+		Enums.Stat.AGILITY: return agility
 	return 0.0
 
 

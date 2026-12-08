@@ -19,7 +19,9 @@ var _state: State = State.IDLE
 
 func _on_ready() -> void:
 	super._on_ready()
-	enemy_name = "Skeleton"
+	# Variant scenes author their own name; only the bare default falls back to "Skeleton".
+	if enemy_name == "Enemy":
+		enemy_name = "Skeleton"
 	_anim_player.animation_finished.connect(_on_anim_player_finished)
 	_transition(State.IDLE)
 

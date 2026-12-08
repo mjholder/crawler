@@ -69,6 +69,11 @@ enum Persistence { COMBAT, PERSISTENT }
 # (end-of-turn) duration so a bonus granted on the enemy's turn lands in the next round's buffer.
 @export var armor_refresh_add: float = 0.0
 
+# Fortify: the instance's stacks ARE a persistent armor pool. It soaks the non-pierce share of a hit
+# after the per-round buffer, isn't refilled or reset by refresh_armor, and is drained stack-for-
+# point until empty (then removed). Author with duration -1 and stack_decays off; re-applying adds.
+@export var fortifies: bool = false
+
 # Hyperfocus: while active, the bearer's SINGLE_ENEMY attacks and powers hit every enemy instead
 # (Player.effective_target_mode). Spells are unaffected.
 @export var widens_to_all_enemies: bool = false

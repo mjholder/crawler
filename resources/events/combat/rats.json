@@ -1,0 +1,22 @@
+{
+  "name": "rats",
+  "waves": [
+    {
+      "max_active": 3,
+      "enemies": [
+        {
+          "scene": "res://scenes/rat.tscn",
+          "count": 6
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": 25,
+    "gold": 15
+  },
+  "loot": {
+    "act": 1,
+    "tier": "low"
+  }
+}

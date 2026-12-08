@@ -254,6 +254,7 @@ Per wave:
 | Field | What it controls |
 |---|---|
 | Enemy rows | Each row: a scene picker (dropdown of `PackedScene` files under `scenes/`) and a count. Multiple rows = multiple enemy *types* in the same wave. |
+| `max_active` | Optional cap on how many of this wave's enemies are on the field at once. The rest wait in reserve, and each death is immediately replaced in the same spot until the reserve runs out (e.g. 6 rats, `max_active: 3`). Leave it blank to spawn the whole wave. |
 | `on_clear_trigger` *(boss only)* | Which dialogue trigger fires when this wave is cleared. Options: `on_start`, `on_mid`, `on_victory`. Use `on_mid` to fire a boss taunt partway through the fight. |
 
 **Dialogue Triggers** — boss events (and combat events once they have at least
@@ -914,6 +915,7 @@ to a combatant.
 | `outgoing_attack_add` | Flat amount added to each direct hit the holder deals, before crits, never below 0 (damage-over-time ticks are unaffected). Negative = blunted. Not multiplied by stacks unless `outgoing_add_per_stack` is on. | Float | `-10.0` |
 | `outgoing_add_per_stack` | Enrage: multiplies `outgoing_attack_add` by the stacks held, so each re-application raises the bonus instead of just refreshing it. | Checkbox | `true` for Enrage |
 | `armor_refresh_add` | Armor added on top of DEF each time the holder's armor refills, per stack. Pair with `duration` 1 (not `expires_on_turn_start`) to carry a bonus into the next round. | Float | `1.0` |
+| `fortifies` | Fortify: the status's stacks are an armor pool that lasts until used up. It soaks damage after the holder's per-round armor and before HP, isn't refilled when armor refreshes, and loses 1 stack per point absorbed. Pierce goes past it. The status is removed at 0. Use `duration` -1. | Checkbox | `true` |
 | `crit_damage_add` | Keen Edge: added to the holder's crit damage multiplier, per stack (`0.05` = +5%). Damage only. | Float | `0.05` |
 | `widens_to_all_enemies` | Hyperfocus: while the **player** holds this status, their single-target attacks and powers hit every enemy. Spells are unaffected. | Checkbox | `false` |
 | `on_hit_effect` | Imbue: while the **player** holds this status, every weapon hit applies this effect to each target struck. | Resource (inline or ref) | `apply_blunted.tres` |
@@ -1087,6 +1089,9 @@ One move an enemy can make on its turn.
 | `target` | Who the move affects: the player, or the enemy itself. | Enum dropdown | `PLAYER (0)`, `SELF (1)` |
 | `move_type` | Whether the move is a physical attack or a spell. Spell moves can be absorbed by SpellAbsorbRider armor. Defaults to physical. | Enum dropdown | `PHYSICAL (0)`, `SPELL (1)` |
 | `effects` | Effects applied when the move is used, in order. | Array of `Effect` refs or inline | `[bite_damage.tres]` |
+| `interruptible` | Makes this a wind-up. If the enemy loses any HP (after armor and Fortify) before its next action, the move is interrupted. DoT ticks and turn-start burn count. | Checkbox | `true` |
+| `interrupt_status` | Status the enemy applies to itself when interrupted. Usually stun, so it skips its next turn. | Resource picker (`StatusData`) | `stun.tres` |
+| `interrupt_moves` | Moves played in order after an interrupt (once the stun clears), in place of the rest of the pattern. Then the pattern restarts at its first move. | Array of `EnemyMoveData` refs | `[hulking_fortify_roar.tres]` |
 | `icon` | Icon for the move. | Asset picker (Texture2D) | |
 | `sound` | Sound played when the move is used. | Asset picker (AudioStream) | |
 
