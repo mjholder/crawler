@@ -44,7 +44,7 @@ flowchart TD
     GUI -. "attack_requested<br/>node_selected<br/>continue_requested<br/>..." .-> Game
     Player -. "turn_ended / damaged<br/>died / leveled_up<br/>temp_hp_changed<br/>status_resisted / ..." .-> Game
     Event -. event_complete .-> Game
-    Enemy -. "damaged / died / death_finished<br/>turn_ended / attack / armor_changed" .-> Game
+    Enemy -. "damaged / died / death_finished<br/>turn_ended / attack / armor_changed<br/>dodged / interrupted" .-> Game
     Inventory -. "slot_changed<br/>bag_changed / ..." .-> GUI
 
     classDef hub fill:#ffeaa7,stroke:#333,stroke-width:2px
@@ -71,7 +71,8 @@ classDiagram
         +signal event_complete
     }
     class CombatEvent {
-        +signal enemy_added
+        +signal enemy_added(enemy, slot, slot_count)
+        +signal reinforcement_arrived
         +signal player_attacked
         +signal enemy_turns_complete
         +signal dialogue_trigger_fired
@@ -188,6 +189,8 @@ classDiagram
     FloorSlot ..> BossEventData : event (FIXED type)
 ```
 
+**Wave slots and reinforcements.** `CombatEvent` tags every spawn with a slot (`_slot_of`) and emits `enemy_added(enemy, slot, slot_count)`, which `game._on_combat_enemy_added` uses for the on-screen position. A wave with `"max_active": N` spawns only the first N of its expanded enemy list and keeps the rest in `_reserve`. `_on_enemy_died(fallen)` takes the next reserve scene and spawns it synchronously into the fallen enemy's slot (`reinforcement_arrived` → a deferred log line, no bus signal). The corpse stays in `_enemies` and hides on `death_finished`. The wave only clears once every enemy is dead and the reserve is empty. See [[design.md]] — Reinforcements are a per-wave cap with a reserve.
+
 ---
 
 ## 3. Turn & signal flow
@@ -238,7 +241,8 @@ sequenceDiagram
     note over Game,Enemy: Enemy turn
     Game->>Enemy: take_turn()
     Enemy->>Enemy: await resolve_turn_start_bursts()  (burn: N,N-1,…1 before acting)
-    Enemy->>Enemy: _perform_action() → _emit_attack()
+    Enemy->>Enemy: _resolve_interrupt() (broken wind-up → stun + branch), close wind-up window
+    Enemy->>Enemy: _perform_action() → _emit_attack()  (branch queue first, then pattern)
     alt has EnemyPatternData
         Enemy-->>Game: move_performed(move)  (via CombatEvent)
         Game->>Player: effect.apply(enemy, player)  (SELF → enemy)
@@ -724,7 +728,7 @@ classDiagram
 
 `Combatant` is a `Node2D`-extending base class shared by `Player` and `Enemy`. It owns the status system (`_active_statuses`, `apply_status`, `remove_status`, `_tick_statuses`) and a virtual `_get_base_stat`. `get_effective_stat` on `Combatant` computes base + active-status stat_modifiers; `Player` overrides to also sum equipment modifiers. `BuffEffect` and `StatusEffect` both call `target.apply_status()` — valid for both combatants. `Player._on_stat_modifiers_changed()` calls `_recalculate_max_health()` so CON statuses update max HP immediately. See [[design.md]] — Effect System v2 (2026-05-02).
 
-Status statuses can also carry `subscriptions` (signal name → Effect): `apply_status` wires them to the `game.gd` lifecycle bus via `Subscription` (bus injected into `_status_bus` — Player at `set_player`, Enemy at `_on_combat_enemy_added`) and `remove_status`/`clear_combat_statuses`/expiry unwire them, mirroring blessings. `_tick_statuses` invokes `on_tick` via `Effect.apply_tick(source, target, instance)` (defaults to `apply`) so a tick effect can read `instance.turns_remaining`. **Burn** is the exception: `StatusData.burst_on_turn_start` marks it a single-turn burst — it is skipped by `_tick_statuses` and instead resolved by the async `resolve_turn_start_bursts()` at the *start* of the bearer's turn (`Enemy.take_turn` awaits it; `Player.begin_turn` fires it), which walks `instance.stacks` down (N, N-1, … 1) calling `DamageEffect.apply_tick` (`base × stacks`) with a `BURST_STEP_DELAY` beat between hits, then removes the status. The `_is_burst_bearer_defeated()` hook (Player/Enemy → `is_dead`) stops a burst on death. (`BurstDamageEffect`, the earlier `turns_remaining`-scaling Fire effect, is now unused.) **Stat buffs** are the other turn-start exception: `StatusData.expires_on_turn_start` marks a steady status (fixed strength, no stack decay) that `_tick_statuses` skips; `expire_turn_start_statuses()` counts its `turns_remaining` down at the start of the bearer's turn and removes it at 0 (`Player.begin_turn` before `refresh_armor`, `Enemy.take_turn` before bursts; `-1` never expires). Re-applying one replaces the live instance's data instead of bumping stacks and keeps the longer duration; `BuffEffect` folds the live amount into the new data so same-stat buffs sum, and a crit doubles the amount. `has_armor_refresh_suppressed()` gates `refresh_armor()` for Shatter. `StatusData.outgoing_attack_add` (Σ via `Combatant.get_outgoing_attack_add()`) shifts the bearer's direct-hit damage in `DamageEffect._roll_damage` before the crit, floored at 0 (Blunted); patternless enemies apply it in `Enemy._emit_attack`. With `outgoing_add_per_stack` it is multiplied by stacks (Enrage). `StatusData.armor_refresh_add` (Σ add × stacks via `get_armor_refresh_add()`) is added to DEF in both `refresh_armor`s; `BolsterEffect` braces now and applies such a status so the bonus reaches the next refill. `StatusData.widens_to_all_enemies` (Hyperfocus, `has_widened_targeting()`) is read by `Player.effective_target_mode(action)`, which turns a SINGLE_ENEMY attack or power into ALL_ENEMIES; `Game._active_target_mode` targets through it, and `Player._do_attack` fires `AoeAttackProcRider` effects when an attack resolves as ALL_ENEMIES. `StatusData.crit_damage_add` and `CritDamageRider` feed `get_crit_damage_bonus()`, which `DamageEffect._roll_damage` adds to the crit multiplier on crits only; `Game._apply_player_crit_procs` runs `Player.apply_crit_procs` (one random `CritProcRider` effect) after each player hit that crits a living enemy. `StatusData.on_hit_effect` (imbue) is wired in `_wire_status_subscriptions` to the bus's `player_attack_hit` when the bearer is the Player, and applies the effect to each struck target. `StatusData.on_dodge_effect` (parry) is wired the same way to `player_dodged` (payload `enemy` = the attacker) and applies the effect to the enemy whose attack was dodged; `Game` re-emits `Player.dodged` as `player_dodged` with `_acting_enemy`, which it tracks from `enemy_turn_started/ended`. `take_damage`/`_apply_defense` on both subclasses take an optional `pierce`, now a 0–1 ratio: `floor(amount * pierce)` bypasses the armor buffer straight to HP and the remainder is absorbed normally (Frost). See [[design.md]] — Pierce is a percentage split. See [[design.md]] — Elemental & martial status-verb systems (2026-07-09).
+Status statuses can also carry `subscriptions` (signal name → Effect): `apply_status` wires them to the `game.gd` lifecycle bus via `Subscription` (bus injected into `_status_bus` — Player at `set_player`, Enemy at `_on_combat_enemy_added`) and `remove_status`/`clear_combat_statuses`/expiry unwire them, mirroring blessings. `_tick_statuses` invokes `on_tick` via `Effect.apply_tick(source, target, instance)` (defaults to `apply`) so a tick effect can read `instance.turns_remaining`. **Burn** is the exception: `StatusData.burst_on_turn_start` marks it a single-turn burst — it is skipped by `_tick_statuses` and instead resolved by the async `resolve_turn_start_bursts()` at the *start* of the bearer's turn (`Enemy.take_turn` awaits it; `Player.begin_turn` fires it), which walks `instance.stacks` down (N, N-1, … 1) calling `DamageEffect.apply_tick` (`base × stacks`) with a `BURST_STEP_DELAY` beat between hits, then removes the status. The `_is_burst_bearer_defeated()` hook (Player/Enemy → `is_dead`) stops a burst on death. (`BurstDamageEffect`, the earlier `turns_remaining`-scaling Fire effect, is now unused.) **Stat buffs** are the other turn-start exception: `StatusData.expires_on_turn_start` marks a steady status (fixed strength, no stack decay) that `_tick_statuses` skips; `expire_turn_start_statuses()` counts its `turns_remaining` down at the start of the bearer's turn and removes it at 0 (`Player.begin_turn` before `refresh_armor`, `Enemy.take_turn` before bursts; `-1` never expires). Re-applying one replaces the live instance's data instead of bumping stacks and keeps the longer duration; `BuffEffect` folds the live amount into the new data so same-stat buffs sum, and a crit doubles the amount. `has_armor_refresh_suppressed()` gates `refresh_armor()` for Shatter. `StatusData.outgoing_attack_add` (Σ via `Combatant.get_outgoing_attack_add()`) shifts the bearer's direct-hit damage in `DamageEffect._roll_damage` before the crit, floored at 0 (Blunted); patternless enemies apply it in `Enemy._emit_attack`. With `outgoing_add_per_stack` it is multiplied by stacks (Enrage). `StatusData.fortifies` (Fortify) makes a status's stacks a persistent armor pool: `_apply_defense` on both subclasses calls `Combatant._absorb_fortify` with whatever the round buffer didn't soak, draining stacks point for point and removing the status at 0. `refresh_armor` never touches it. See [[design.md]] — Fortify (2026-12-07). `StatusData.armor_refresh_add` (Σ add × stacks via `get_armor_refresh_add()`) is added to DEF in both `refresh_armor`s; `BolsterEffect` braces now and applies such a status so the bonus reaches the next refill. `StatusData.widens_to_all_enemies` (Hyperfocus, `has_widened_targeting()`) is read by `Player.effective_target_mode(action)`, which turns a SINGLE_ENEMY attack or power into ALL_ENEMIES; `Game._active_target_mode` targets through it, and `Player._do_attack` fires `AoeAttackProcRider` effects when an attack resolves as ALL_ENEMIES. `StatusData.crit_damage_add` and `CritDamageRider` feed `get_crit_damage_bonus()`, which `DamageEffect._roll_damage` adds to the crit multiplier on crits only; `Game._apply_player_crit_procs` runs `Player.apply_crit_procs` (one random `CritProcRider` effect) after each player hit that crits a living enemy. `StatusData.on_hit_effect` (imbue) is wired in `_wire_status_subscriptions` to the bus's `player_attack_hit` when the bearer is the Player, and applies the effect to each struck target. `StatusData.on_dodge_effect` (parry) is wired the same way to `player_dodged` (payload `enemy` = the attacker) and applies the effect to the enemy whose attack was dodged; `Game` re-emits `Player.dodged` as `player_dodged` with `_acting_enemy`, which it tracks from `enemy_turn_started/ended`. `take_damage`/`_apply_defense` on both subclasses take an optional `pierce`, now a 0–1 ratio: `floor(amount * pierce)` bypasses the armor buffer straight to HP and the remainder is absorbed normally (Frost). See [[design.md]] — Pierce is a percentage split. See [[design.md]] — Elemental & martial status-verb systems (2026-07-09).
 
 `Player.reset_run_state()` is the single owner of per-run teardown (equipment teardown, blessing/status clear, spell roster clear, inventory dungeon-lock reset). Both `initialize()` and `apply_save_dict()` call it first; both game entry points (`_on_character_created`, `_on_continue_requested`) call `Game._reset_run_state()` before touching the player. See [[design.md]] — Run-state reset pattern (2026-05-08).
 
@@ -752,6 +756,11 @@ classDiagram
         +clear_combat_statuses()
         +has_preventing_status() bool
         +has_armor_refresh_suppressed() bool
+        +get_fortify() float
+        +reset_dodge_streak()
+        #_absorb_fortify(amount) float
+        #_roll_dodge() bool
+        #_dodge_decay() float
         +get_active_statuses() Array
         +_tick_statuses()
         +resolve_turn_start_bursts()
@@ -776,9 +785,15 @@ classDiagram
     class Enemy {
         +signal attack(damage)
         +signal move_performed(move)
+        +signal dodged
+        +signal interrupted(move)
         +float defense
+        +float luck
+        +float agility
         +EnemyPatternData pattern
         -int _pattern_index
+        -EnemyMoveData _winding_up
+        -Array _branch_queue
         +take_turn()
         +peek_next_move() EnemyMoveData
         #_emit_attack()
@@ -799,6 +814,9 @@ classDiagram
         +Target target
         +Enums.MoveType move_type
         +Array~Effect~ effects
+        +bool interruptible
+        +StatusData interrupt_status
+        +Array~EnemyMoveData~ interrupt_moves
     }
 
     Combatant o-- StatusInstance : _active_statuses
@@ -810,6 +828,7 @@ classDiagram
     Enemy o-- EnemyPatternData : pattern
     EnemyPatternData o-- EnemyMoveData : moves
     EnemyMoveData o-- Effect : effects
+    EnemyMoveData o-- EnemyMoveData : interrupt_moves
 ```
 
-`EnemyPatternData` is an ordered, looping list of `EnemyMoveData`; each move carries the same `Effect` subclasses the player uses. `Enemy._emit_attack()` (the single emission seam — animation-gated enemies fire it from an animation method track) emits `move_performed(move)` and advances `_pattern_index` when a pattern is set, else falls back to `attack(attack_damage)`. `game._on_enemy_move_performed()` applies the move's effects (`target = player`, or the enemy for `SELF` moves), mirroring `_on_player_attack_hit`. Patterns are additive to the `_perform_action()` override hook. See [[design.md]] — Enemy action patterns (2026-07-01).
+`EnemyPatternData` is an ordered, looping list of `EnemyMoveData`; each move carries the same `Effect` subclasses the player uses. `Enemy._emit_attack()` (the single emission seam — animation-gated enemies fire it from an animation method track) emits `move_performed(move)` and advances `_pattern_index` when a pattern is set, else falls back to `attack(attack_damage)`. `game._on_enemy_move_performed()` applies the move's effects (`target = player`, or the enemy for `SELF` moves), mirroring `_on_player_attack_hit`. Patterns are additive to the `_perform_action()` override hook. See [[design.md]] — Enemy action patterns (2026-07-01). An `interruptible` move (wind-up) opens a window until the enemy next acts. Any HP loss in that window (`take_damage` → deferred `_resolve_interrupt`, also called in `take_turn` after bursts) applies `interrupt_status` (stun) to the enemy and loads `interrupt_moves` into `_branch_queue`. `peek_next_move`/`_emit_attack` serve the queue before the pattern, and the pattern restarts at move 0 once the queue is empty. `Enemy.interrupted` → a combat log line in `game.gd`. Dodge (`_roll_dodge`, `_dodge_streak`, `_dodge_decay`) lives on `Combatant`: Player overrides `_dodge_decay` for DodgeDecayRider, Enemy rolls off its `agility` export and emits `dodged`, and `CombatEvent._on_round_started` resets each enemy's streak. See [[design.md]] — Enemy wind-ups are interruptible moves with a branch (2026-12-07).

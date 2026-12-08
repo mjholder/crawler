@@ -19,6 +19,36 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Fortify is a status whose stacks are a lasting armor pool, separate from Bolster
+
+**Decision:** New `StatusData.fortifies` flag. A fortifying status's **stacks are the armor pool**. `Combatant._absorb_fortify` drains it point for point inside `_apply_defense` (Player and Enemy), after the round armor buffer and before HP, and removes the status when it hits 0. `refresh_armor` doesn't touch it. Pierce goes past it like any armor. Authored as `statuses/fortify.tres` (`duration -1`, COMBAT persistence) + `apply_fortify_25.tres`.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** The Hulking Skele's "bolster for 25" after a broken wind-up should stay until used up. The existing `BolsterEffect` (Scale's Adaptive Scales) is a round armor bump that's gone after one round.
+**Alternatives considered:** (a) Enemy temp HP, mirroring `Player.temp_hp`. It works, but it's an HP layer that pierce doesn't bypass, and the encounter wanted armor. (b) Extend `BolsterEffect` to last. That would change Scale's tuned, one-round behavior. (c) A separate `fortify` float on each combatant. It would need its own UI, save state and clear-on-combat-end, all of which a status already gets.
+**Rationale:** As a status, it gets the icon and stack count (the remaining armor), the tooltip, apply-adds-stacks, crit-doubles-stacks and end-of-combat clearing for free, and it works for the player and enemies with no extra wiring. Soaking after the round buffer means the round's own armor is spent first, so the lasting pool lasts as long as possible.
+**Trade-offs / risks:** Bolster and Fortify are now two "extra armor" ideas. This is on purpose for now and may be unified later. A crit on a self-Fortify doubles the pool (25 → 50) under the crit-doubles-stacks rule. Fortify doesn't appear on the armor bar, only as the status icon.
+
+## Reinforcements are a per-wave cap with a reserve
+
+**Decision:** A wave can set `"max_active": N`. `CombatEvent` expands the wave's entries into an ordered spawn list, spawns the first N and holds the rest in `_reserve`. When an enemy dies and the reserve isn't empty, the next one spawns **synchronously** into the dead enemy's slot. `enemy_added` now carries `(enemy, slot, slot_count)` so `game.gd` positions by slot, not by `_enemies.size()`. Replaced corpses stay in `_enemies` and are hidden (not freed) when their death animation ends. The wave clears when everything is dead and the reserve is empty.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** The Rats encounter: 6 rats, 3 on the field, each death immediately replaced. That's a stream of enemies, not a sequence of waves.
+**Alternatives considered:** (a) Six one-rat waves. Waves only start when everything is dead, and `combat_wave_started` would fire six times. (b) Spawn after the death animation. The player's target list would briefly be empty, and `_on_player_action_resolved` bails in that window and leaves the action bar locked. (c) Free corpses on replacement. A multi-hit or AoE action can still hold a reference to the corpse, and freed nodes error on access.
+**Rationale:** One wave key covers it and stays data-driven. Spawning synchronously means there's always a live target. Keeping slots explicit lets a newcomer take the dead enemy's place instead of drifting right.
+**Trade-offs / risks:** Corpses build up in `_enemies` until the next wave (cheap, and every reader already filters `is_dead`). A reinforcement that arrives during the player's turn acts in that round's enemy phase; one that arrives mid enemy phase (e.g. reflect damage) waits until the next round. `combat_wave_started` doesn't fire for reinforcements.
+
+## Enemy wind-ups are interruptible moves with a branch
+
+**Decision:** `EnemyMoveData` gains `interruptible`, `interrupt_status` and `interrupt_moves`. After an interruptible move, any HP loss on the enemy before its next action (direct hits, DoT ticks, turn-start burn; armor/Fortify soak doesn't count) applies `interrupt_status` to itself (stun) and queues `interrupt_moves`. `peek_next_move` shows the branch, and the pattern restarts at move 0 after it. The interrupt resolves via `call_deferred` from `take_damage` (so a DoT tick can't change the status list during `_tick_statuses`), and also directly in `take_turn` after bursts. The same session moved dodge (`_roll_dodge`, the streak and `_dodge_decay`) into `Combatant`, so enemies dodge off a new `agility` export with the player's per-round halving.
+**Date:** 2026-12-07
+**Daily:** [[daily/2026-12-07]]
+**Context:** The Hulking Skele's cycle (punch, swipe, wind-up → slam or stunned → enrage/fortify) needs a pattern that branches on what the player did. `EnemyPatternData` was a flat loop.
+**Alternatives considered:** (a) A per-enemy script override of `_perform_action`. It goes against data-driven patterns and would need a new script for every boss-like enemy. (b) A general conditional/graph pattern format. It's more than one encounter needs. (c) Only direct hits interrupt. Leaving out DoT would make poison/bleed builds unable to answer the slam.
+**Rationale:** It lives on the move, so a pattern author marks the wind-up and names the follow-up in one place. The existing stun (`prevents_action`, a decaying stack) handles the skipped turn, so nothing new is needed in the turn loop. `game.gd` stays unaware of enemy types.
+**Trade-offs / risks:** Branches don't nest (an interruptible move inside a branch arms a new window, but its branch replaces the queue). The HUD telegraph shows the branch move during the stunned turn, not "Stunned". Enemy dodge has the same caveat as the player's: ungated statuses on a dodged attack still land.
+
 ## Crit damage bonuses add to the multiplier and only touch damage
 
 **Decision:** Crit damage bonuses add to `Combatant.CRIT_MULTIPLIER` (2.0): `CritDamageRider.bonus` on gear and `StatusData.crit_damage_add` (per stack) on statuses, summed by `get_crit_damage_bonus()` (Player adds its riders). Only `DamageEffect._roll_damage` reads it, and only when `crit_mult > 1`. Status stacks and buffs keep using the raw `crit_mult`. Crit procs (`CritProcRider`) fire from `Game._apply_player_crit_procs` after each player `Hit.resolve` on a living enemy, for attacks, spells and powers alike, picking one random effect per rider.

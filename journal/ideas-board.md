@@ -6,6 +6,7 @@ kanban-plugin: board
 
 ## Backlog
 
+- [ ] Event Loot Pools — Act × Tier Reward Tables — Weighted loot-pool resources keyed by act and difficulty tier, so events get random but controlled rewards. Events already carry `loot` metadata as a placeholder. [[ideas/event-loot-pools]]
 - [ ] Player Class Roster — 10-class stat-coverage matrix — A 10-class roster giving every stat a build-focus anchor, to unblock content generation and give the balance pass a finite target. [[ideas/player-class-roster]]
 - [ ] Elemental Caster Kits — a Comparable Matrix — Mirror the Pyromancer kit skeleton (weapon + signature status + utility spell + class) across elements so they balance like-for-like. [[ideas/elemental-caster-kits]]
 - [ ] Dungeon types and naming — Lore-weighted dungeon taxonomy (catacombs, ossuary, undercroft, vault, plague pit, charnel ground) where shrine count tracks burial piety. [[ideas/dungeon-types-and-naming]]
