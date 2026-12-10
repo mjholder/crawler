@@ -92,6 +92,6 @@ Edit only the affected diagram — don't regenerate the whole file. Verify each 
 
 ## What's Not Built Yet
 
-- Procedural dungeon / floor generation — `WorldMap` is hand-authored via `initial_nodes` in the editor
+- Procedural map *layout* — `WorldMap` positions/connections are hand-authored in each act scene; only `MapSlotNode` types (dungeon/rest/shop) and dungeon floors are rolled per run from `run_seed` (`WorldMap.generate()`)
 - World item pickup / loot drops — rewards are delivered as `event.rewards` dicts (XP, gold, stock mutations); there is no ground-drop or pickup interaction yet
 - Save / load

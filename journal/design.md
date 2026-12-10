@@ -19,6 +19,66 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Ally-caused lose-turn beats are gated on their cause, with a fallback move
+
+**Decision:** `EnemyMoveData` gains `condition` (`ALWAYS` / `ALLY_ALIVE` / `STRUCK_BY_ALLY`), `condition_ally_tag` and `fallback_move`. `Enemy.peek_next_move` swaps in the fallback when the condition fails, and the pattern cursor advances as normal. `STRUCK_BY_ALLY` reads `Enemy._struck_by`. `game._resolve_friendly_fire` fills it through `note_struck_by` when a hit isn't dodged. The set clears whenever the enemy acts or is stunned. `ALLY_ALIVE` uses an `Enemy.find_ally` Callable that `CombatEvent.add_enemy` wires to `find_enemy_by_tag`. Three Skeles: Boney's Dazed needs Joe's hit (falls back to Poke), Greg's Spinning needs Boney's Wide Slap (falls back to Slap), and Joe's Ducking needs Boney alive (falls back to Bop).
+**Date:** 2026-12-09
+**Daily:** [[daily/2026-12-09]]
+**Context:** The scripted lose-turn beats (see "Enemy moves can be multi-part and target allies by tag" below) played even when their cause hadn't happened. Boney still got dazed after Joe died, after the player stunned Joe, or after Boney dodged the uppercut. Greg still spun with Boney dead, and Joe still ducked a dead Boney.
+**Alternatives considered:** (a) Switch to stun from friendly fire. This was rejected earlier because it drifts from the authored table. (b) Gate every beat on "the ally is alive". That's simpler, but it misses a stunned attacker or a dodged hit.
+**Rationale:** The table still plays exactly as written when everyone is standing and hits land. The beat only happens when the thing that causes it actually happened. "Struck since I last acted" covers both timings: Joe hits Boney earlier in the same round, and Boney hits Greg at the end of the previous round. The fallback keeps the pattern cursor in lockstep with the other skeles.
+**Trade-offs / risks:** The fallback is one fixed move per beat resource. A beat that needs different fallbacks at different pattern positions would need separate resources. A hit fully soaked by armor still counts as struck (intended, since the slapstick still lands). `find_ally` is unset outside `CombatEvent`, so `ALLY_ALIVE` fails there and the fallback plays.
+
+## World map node types are rolled per run from slot placeholders
+
+**Decision:** Act maps stay hand-authored for positions and connections. Middle-row nodes become `MapSlotNode` placeholders with weights for dungeon, rest and shop, plus `floor_tags`. `WorldMap.generate(seed)` swaps each slot for a concrete node with the same name, then resolves every dungeon's floor. The run rolls a `run_seed`, and each act's map uses `hash([run_seed, current_act])`. The seed is saved in `RunSaveData` (now `VERSION = 3`). Continue re-instantiates the act map and regenerates it before applying node states.
+**Date:** 2026-12-09
+**Daily:** [[daily/2026-12-09]]
+**Context:** Every run had the same node types, and two dungeons were pinned to fixed floors. Floors were rolled once in `WorldMap._ready()`, so a second run in the same session repeated the first run's dungeons. A new run after reaching act 2 also kept the act 2 map. Continue re-rolled dungeon contents.
+**Alternatives considered:** (a) Fully procedural layout (rows, branching, computed positions). Deferred: it's bigger, and the map art and placement are still hand-tuned. (b) Only re-roll floors per run. That doesn't vary the route.
+**Rationale:** Swapping in nodes with the same name keeps every `NodePath` working (`connected_nodes`, `initial_nodes`, saved states), so the save format only gains the seed. The map is regenerated from the seed rather than serialized, which keeps saves small. `FloorEventPool` sorts its lists so the same seed gives the same content regardless of `DirAccess` order.
+**Trade-offs / risks:** Changing content files (adding a floor or event) between save and Continue changes what a seed generates. Node states are still restored by name, and pending dungeon configs are saved verbatim, so a run in progress isn't broken. Placement has one rule: a rest or shop never directly follows another of the same type. Act 1 and act 2 share the same slot weights.
+
+## Enemy moves can be multi-part and target allies by tag
+
+**Decision:** `EnemyMoveData` gains `follow_ups` (further `EnemyMoveData` parts resolved in order on the same turn), an `ALLY` target value with an `ally_tag`, and `animates`. `Enemy` gains `ally_tag` and `unique_name`. `EnemyPatternData` gains `loop_start`. `game._on_enemy_move_performed` resolves each part through `_resolve_enemy_move_part`. An `ALLY` part looks its target up with `CombatEvent.find_enemy_by_tag`. A dead or absent ally skips only that part.
+**Date:** 2026-12-09
+**Daily:** [[daily/2026-12-09]]
+**Context:** In the Three Skeles encounter ([[raw/three-skeles-event]]), named skeles hit each other in scripted two-part moves, such as "Hellsweep the player, Uppercut Boney". The table also loops back to turn 3, not turn 1.
+**Alternatives considered:** (a) A new `EnemyMovePart` resource class. That's cleaner in theory, but it adds another schema class and editor surface. (b) Targeting by slot index. That breaks when reinforcements or deaths shuffle slots. (c) Lose turns caused by stun from friendly fire. It reads more naturally, but it drifts from the authored table (Greg's Spin Kick lands before Joe acts) and does nothing when the attacker is dead.
+**Rationale:** Reusing `EnemyMoveData` for parts means the existing schema, editor, `Hit.resolve` and spell-absorb paths all apply per part with no new class. Tags survive slot changes, and `unique_name` keeps "Greg" from reading "Greg 1". Lose turns are scripted `animates = false` steps, so the fight plays exactly as written.
+**Trade-offs / risks:** Pattern-level fields on a follow-up (`interruptible`, nested `follow_ups`) are silently ignored. The fight exposed a latent hang: `Enemy.take_turn` returns early for a dead enemy without ending its turn. `CombatEvent._run_next_enemy_turn` now skips enemies that died earlier in the round. Friendly fire respects the target's armor, so Boney's 15 DEF soaks Joe's 5-damage Uppercut entirely unless the player has stripped it that round.
+
+## Friendly fire doesn't fire the player's bus triggers
+
+**Decision:** While an `ALLY` part resolves, `game._friendly_fire` is set. The enemy `damaged`/`died` handlers still update the HP bar, floating number and combat log. They skip the `enemy_damaged`/`enemy_died` bus emits and `mana_on_kill`.
+**Date:** 2026-12-09
+**Daily:** [[daily/2026-12-09]]
+**Context:** On-damage and on-kill blessings, procs and mana-on-kill assume the player caused the hit.
+**Alternatives considered:** (a) Treat friendly fire as normal, so the player profits from the chaos. (b) A damage-source field threaded through `take_damage`.
+**Rationale:** A flag scoped to the synchronous `Hit.resolve` call is the smallest change. Deaths inside `take_damage` emit `died` synchronously, so the flag covers them.
+**Trade-offs / risks:** A status applied by friendly fire that later ticks a DoT would not be flagged. No current friendly-fire move applies a status.
+
+## Blind is a miss_chance status rolled before dodge
+
+**Decision:** `StatusData.miss_chance` (0–1). `Combatant.get_miss_chance()` takes the highest active value, and `roll_miss()` rolls it. `game._on_player_attack_hit` rolls the miss per enemy target before `Hit.resolve`, so the target's dodge check (inside `take_damage`) never runs and its dodge streak doesn't decay. The miss logs "You miss X!". `statuses/blind.tres` is duration 1 with `miss_chance` 0.5. The player ticks statuses at end of turn, so it covers exactly the next player turn.
+**Date:** 2026-12-09
+**Daily:** [[daily/2026-12-09]]
+**Context:** Boney's Poke applies Blind. The design calls for a 50% player miss chance rolled before the enemy's dodge. [[ideas/consecutive-attack-dodge-decay]] already anticipated that a blind miss must not decay dodge.
+**Alternatives considered:** An LCK debuff, which needed no code but isn't Blind. A miss check inside `take_damage`, which would couple an attacker-side debuff to the defender.
+**Rationale:** The miss belongs to the attacker, so it lives in the attacker's effect loop.
+**Trade-offs / risks:** Only weapon attacks can miss; spells and powers always land. Enemies holding Blind are unaffected for now. The enemy move path doesn't roll it.
+
+## Enemy Bolster is a turn-start-expiring armor status
+
+**Decision:** The Lesser Skeleton's Bolster uses `BolsterEffect` with a new `statuses/bolster.tres`: `armor_refresh_add` 1 per stack, `duration` 1, and `expires_on_turn_start = true`. A cast on the enemy's turn adds 10 armor right away. The next round's `refresh_armor` then includes the +10, so the player faces 20 armor for one turn. The status drops at the start of the skeleton's next turn.
+**Date:** 2026-12-08
+**Daily:** [[daily/2026-12-08]]
+**Context:** The Skele Trickle encounter wants a "Bolster 10" beat in the enemy's loop. Enemy armor refills at round start, so a plain `BraceEffect` is gone before the player swings. Enemies also tick statuses at the **end** of their own turn (`Enemy._process` → `_tick_statuses`), so Scale's `adaptive_scales` status (duration 1, normal tick) would expire before the refresh that reads it.
+**Alternatives considered:** (a) Reuse `adaptive_scales` with duration 2. It works, but the enemy would show a Scale-set status name. (b) A DEF `BuffEffect` like Skeleton Guard. That also raises everything that scales with DEF. (c) Fortify. That lasts until used up, but the beat should be one round only.
+**Rationale:** It needs no code. The existing `expires_on_turn_start` path (Parry, Slugger) already counts down at the bearer's turn start, which is exactly the window "through the player's next turn" needs.
+**Trade-offs / risks:** The bolster status reuses the Adaptive Scales icon region on the status sheet until it gets its own. Re-applying an `expires_on_turn_start` status replaces it instead of stacking. That doesn't matter here, since the status expires before the next cast.
+
 ## Fortify is a status whose stacks are a lasting armor pool, separate from Bolster
 
 **Decision:** New `StatusData.fortifies` flag. A fortifying status's **stacks are the armor pool**. `Combatant._absorb_fortify` drains it point for point inside `_apply_defense` (Player and Enemy), after the round armor buffer and before HP, and removes the status when it hits 0. `refresh_armor` doesn't touch it. Pierce goes past it like any armor. Authored as `statuses/fortify.tres` (`duration -1`, COMBAT persistence) + `apply_fortify_25.tres`.

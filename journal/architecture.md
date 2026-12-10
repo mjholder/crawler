@@ -33,9 +33,10 @@ flowchart TD
     Game -->|drives| GUI
     Player -->|owns| Inventory
     Player -.->|spawns child on equip| Equipment
-    GUI -->|contains| WorldMap
+    GUI -->|"contains; swap_world_map(scene, seed)"| WorldMap
     WorldMap -->|contains| WMN
-    WorldMap -->|resolves floors at _ready| FEP["FloorEventPool<br/>(runtime helper)"]
+    WorldMap -->|"generate(seed): MapSlotNode → Dungeon/Rest/Shop"| WMN
+    WorldMap -->|"resolves floors in generate(seed)"| FEP["FloorEventPool<br/>(runtime helper)"]
     FEP -->|scans| DFD["DungeonFloorData<br/>resources/dungeon_floors/"]
     Event -->|spawns / frees| Enemy
     Game -->|write / clear| SM
@@ -245,8 +246,14 @@ sequenceDiagram
     Enemy->>Enemy: _perform_action() → _emit_attack()  (branch queue first, then pattern)
     alt has EnemyPatternData
         Enemy-->>Game: move_performed(move)  (via CombatEvent)
+        loop move + each follow_up part
         Game->>Player: effect.apply(enemy, player)  (SELF → enemy)
         Player-->>GUI: damaged(amount, is_crit)
+        opt target ALLY (friendly fire)
+        Game->>Event: find_enemy_by_tag(ally_tag)  (dead/absent → skip part)
+        Game->>Enemy: Hit.resolve on ally  (_friendly_fire: no enemy_damaged/enemy_died bus)
+        end
+        end
     else no pattern (legacy)
         Enemy-->>Game: attack(damage)
         Game->>Player: take_damage(damage)
@@ -790,6 +797,8 @@ classDiagram
         +float defense
         +float luck
         +float agility
+        +StringName ally_tag
+        +bool unique_name
         +EnemyPatternData pattern
         -int _pattern_index
         -EnemyMoveData _winding_up
@@ -807,16 +816,20 @@ classDiagram
         <<Resource>>
         +String pattern_name
         +Array~EnemyMoveData~ moves
+        +int loop_start
     }
     class EnemyMoveData {
         <<Resource>>
         +String move_name
-        +Target target
+        +Target target  PLAYER/SELF/ALLY
+        +StringName ally_tag
         +Enums.MoveType move_type
         +Array~Effect~ effects
         +bool interruptible
         +StatusData interrupt_status
         +Array~EnemyMoveData~ interrupt_moves
+        +Array~EnemyMoveData~ follow_ups
+        +bool animates
     }
 
     Combatant o-- StatusInstance : _active_statuses
@@ -829,6 +842,7 @@ classDiagram
     EnemyPatternData o-- EnemyMoveData : moves
     EnemyMoveData o-- Effect : effects
     EnemyMoveData o-- EnemyMoveData : interrupt_moves
+    EnemyMoveData o-- EnemyMoveData : follow_ups
 ```
 
-`EnemyPatternData` is an ordered, looping list of `EnemyMoveData`; each move carries the same `Effect` subclasses the player uses. `Enemy._emit_attack()` (the single emission seam — animation-gated enemies fire it from an animation method track) emits `move_performed(move)` and advances `_pattern_index` when a pattern is set, else falls back to `attack(attack_damage)`. `game._on_enemy_move_performed()` applies the move's effects (`target = player`, or the enemy for `SELF` moves), mirroring `_on_player_attack_hit`. Patterns are additive to the `_perform_action()` override hook. See [[design.md]] — Enemy action patterns (2026-07-01). An `interruptible` move (wind-up) opens a window until the enemy next acts. Any HP loss in that window (`take_damage` → deferred `_resolve_interrupt`, also called in `take_turn` after bursts) applies `interrupt_status` (stun) to the enemy and loads `interrupt_moves` into `_branch_queue`. `peek_next_move`/`_emit_attack` serve the queue before the pattern, and the pattern restarts at move 0 once the queue is empty. `Enemy.interrupted` → a combat log line in `game.gd`. Dodge (`_roll_dodge`, `_dodge_streak`, `_dodge_decay`) lives on `Combatant`: Player overrides `_dodge_decay` for DodgeDecayRider, Enemy rolls off its `agility` export and emits `dodged`, and `CombatEvent._on_round_started` resets each enemy's streak. See [[design.md]] — Enemy wind-ups are interruptible moves with a branch (2026-12-07).
+`EnemyPatternData` is an ordered, looping list of `EnemyMoveData`; each move carries the same `Effect` subclasses the player uses. `Enemy._emit_attack()` (the single emission seam — animation-gated enemies fire it from an animation method track) emits `move_performed(move)` and advances `_pattern_index` when a pattern is set, else falls back to `attack(attack_damage)`. `game._on_enemy_move_performed()` applies the move's effects (`target = player`, or the enemy for `SELF` moves), mirroring `_on_player_attack_hit`. Patterns are additive to the `_perform_action()` override hook. See [[design.md]] — Enemy action patterns (2026-07-01). An `interruptible` move (wind-up) opens a window until the enemy next acts. Any HP loss in that window (`take_damage` → deferred `_resolve_interrupt`, also called in `take_turn` after bursts) applies `interrupt_status` (stun) to the enemy and loads `interrupt_moves` into `_branch_queue`. `peek_next_move`/`_emit_attack` serve the queue before the pattern, and the pattern restarts at move 0 once the queue is empty. `Enemy.interrupted` → a combat log line in `game.gd`. Dodge (`_roll_dodge`, `_dodge_streak`, `_dodge_decay`) lives on `Combatant`: Player overrides `_dodge_decay` for DodgeDecayRider, Enemy rolls off its `agility` export and emits `dodged`, and `CombatEvent._on_round_started` resets each enemy's streak. See [[design.md]] — Enemy wind-ups are interruptible moves with a branch (2026-12-07). After the last move the pattern returns to `loop_start` (not 0), so the first moves can be a one-time opener. A move's `follow_ups` are further parts that resolve in the same turn, each with its own target and crit roll (`game._resolve_enemy_move_part`). An `ALLY` part hits the living enemy whose `ally_tag` matches (`CombatEvent.find_enemy_by_tag`), with `game._friendly_fire` set so the player's bus triggers stay quiet. `animates = false` marks a lose-turn beat that `Skeleton` resolves without its attack animation. `CombatEvent._run_next_enemy_turn` skips enemies that died earlier in the round. See [[design.md]] — Enemy moves can be multi-part and target allies by tag (2026-12-09).
