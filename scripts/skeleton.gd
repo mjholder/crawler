@@ -27,6 +27,11 @@ func _on_ready() -> void:
 
 
 func _perform_action() -> void:
+	# A lose-turn beat (dazed, spinning) has no swing: resolve it now and stay IDLE.
+	var move := peek_next_move()
+	if move != null and not move.animates:
+		_emit_attack()
+		return
 	_begin_attack()
 	_play_sfx(_attack_player)
 	_transition(State.ATTACKING)

@@ -258,7 +258,6 @@ func show_main_menu() -> void:
 func start_game() -> void:
 	_main_menu.hide()
 	_player_hud.show()
-	_world_map.reset()
 
 
 func handle_esc() -> void:
@@ -653,7 +652,7 @@ func get_world_map() -> WorldMap:
 ## Replaces the live world map with a new act's scene. The new instance is named
 ## "WorldMap" so saved node paths (relative to the WorldMap root) stay valid, and its
 ## own _ready() rebuilds the floor pool, wires child nodes, and resets node states.
-func swap_world_map(scene: PackedScene) -> void:
+func swap_world_map(scene: PackedScene, seed_value: int) -> void:
 	var parent := _world_map.get_parent()
 	var old_index := _world_map.get_index()
 	# Detach synchronously so the "WorldMap" name is free before the new node is added
@@ -667,6 +666,7 @@ func swap_world_map(scene: PackedScene) -> void:
 	parent.move_child(new_map, old_index)
 	_world_map = new_map
 	_world_map.node_selected.connect(_on_world_map_node_selected)
+	_world_map.generate(seed_value)
 
 
 func show_world_map() -> void:

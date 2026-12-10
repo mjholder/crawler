@@ -918,6 +918,7 @@ to a combatant.
 | `fortifies` | Fortify: the status's stacks are an armor pool that lasts until used up. It soaks damage after the holder's per-round armor and before HP, isn't refilled when armor refreshes, and loses 1 stack per point absorbed. Pierce goes past it. The status is removed at 0. Use `duration` -1. | Checkbox | `true` |
 | `crit_damage_add` | Keen Edge: added to the holder's crit damage multiplier, per stack (`0.05` = +5%). Damage only. | Float | `0.05` |
 | `widens_to_all_enemies` | Hyperfocus: while the **player** holds this status, their single-target attacks and powers hit every enemy. Spells are unaffected. | Checkbox | `false` |
+| `miss_chance` | Blind: the chance (0–1) that each of the bearer's weapon attacks misses a target. It's rolled before the target's dodge. Spells and powers are unaffected. The highest active value applies. | Number | `0.5` |
 | `on_hit_effect` | Imbue: while the **player** holds this status, every weapon hit applies this effect to each target struck. | Resource (inline or ref) | `apply_blunted.tres` |
 | `on_dodge_effect` | Parry: while the **player** holds this status, every attack they dodge applies this effect to the attacking enemy. | Resource (inline or ref) | `damage_20_plus_half_agi.tres` |
 | `subscriptions` | Game signal → Effect bindings active only while the status is held (e.g. retaliate on `player_damaged`). Per-turn effects belong in `on_tick` instead. | Subscriptions editor | `{ "player_damaged": <DamageEffect> }` |
@@ -1086,12 +1087,18 @@ One move an enemy can make on its turn.
 |---|---|---|---|
 | `move_name` | Name of the move. | Text | `"Bite"` |
 | `description` | Description of what the move does. | Textarea | |
-| `target` | Who the move affects: the player, or the enemy itself. | Enum dropdown | `PLAYER (0)`, `SELF (1)` |
+| `target` | Who the move affects: the player, the enemy itself, or another enemy picked by `ally_tag` (friendly fire). | Enum dropdown | `PLAYER (0)`, `SELF (1)`, `ALLY (2)` |
+| `ally_tag` | With target `ALLY`: which enemy gets hit, matched against the enemy scene's `ally_tag`. If that enemy is dead or absent, this part does nothing and the rest of the move still happens. Friendly fire doesn't trigger the player's on-damage or on-kill effects. | Text (StringName) | `&"boney"` |
 | `move_type` | Whether the move is a physical attack or a spell. Spell moves can be absorbed by SpellAbsorbRider armor. Defaults to physical. | Enum dropdown | `PHYSICAL (0)`, `SPELL (1)` |
 | `effects` | Effects applied when the move is used, in order. | Array of `Effect` refs or inline | `[bite_damage.tres]` |
 | `interruptible` | Makes this a wind-up. If the enemy loses any HP (after armor and Fortify) before its next action, the move is interrupted. DoT ticks and turn-start burn count. | Checkbox | `true` |
 | `interrupt_status` | Status the enemy applies to itself when interrupted. Usually stun, so it skips its next turn. | Resource picker (`StatusData`) | `stun.tres` |
 | `interrupt_moves` | Moves played in order after an interrupt (once the stun clears), in place of the rest of the pattern. Then the pattern restarts at its first move. | Array of `EnemyMoveData` refs | `[hulking_fortify_roar.tres]` |
+| `follow_ups` | Extra parts of a multi-part move, played in order on the same turn. Each part has its own target and effects, e.g. a sweep on the player, then an uppercut on an ally. Only a part's name, `target`, `ally_tag`, `move_type` and `effects` are used. | Array of `EnemyMoveData` refs | `[joe_uppercut_boney.tres]` |
+| `animates` | Off for a lose-turn beat (dazed, spinning): the enemy skips its attack animation and the log reads "loses a turn". | Checkbox | `false` |
+| `condition` | Makes the move depend on an ally, for beats an ally causes. `ALLY_ALIVE`: the ally named by `condition_ally_tag` must still be standing, e.g. Joe only ducks while Boney is alive. `STRUCK_BY_ALLY`: that ally's friendly fire must have hit this enemy (not been dodged) since it last acted, e.g. Boney is only dazed if Joe's uppercut actually landed. If the condition fails, `fallback_move` plays instead. | Enum dropdown | `ALWAYS (0)`, `ALLY_ALIVE (1)`, `STRUCK_BY_ALLY (2)` |
+| `condition_ally_tag` | The ally the `condition` checks, matched against the enemy scene's `ally_tag`. | Text (StringName) | `&"joe"` |
+| `fallback_move` | Move played in this move's place when `condition` fails. The pattern still moves on to the next step as normal. Leave empty for no swap. | Resource picker (`EnemyMoveData`) | `boney_poke.tres` |
 | `icon` | Icon for the move. | Asset picker (Texture2D) | |
 | `sound` | Sound played when the move is used. | Asset picker (AudioStream) | |
 
@@ -1099,13 +1106,14 @@ One move an enemy can make on its turn.
 
 ### EnemyPatternData
 
-An enemy's move script. The enemy cycles through `moves` in order, looping back to the start.
+An enemy's move script. The enemy cycles through `moves` in order, looping back to `loop_start`.
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `pattern_name` | Name used to identify the pattern in the editor. | Text | `"Wolf — bite, bite, howl"` |
 | `description` | Notes describing the pattern. | Textarea | |
 | `moves` | Moves in the order the enemy uses them; repeats when it reaches the end. | Array of `EnemyMoveData` refs | `[bite, bite, howl]` |
+| `loop_start` | The move index the pattern jumps back to after its last move. 0 repeats from the top. Higher values make the earlier moves a one-time opener. | Number | `2` |
 
 ---
 

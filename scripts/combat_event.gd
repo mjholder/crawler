@@ -225,17 +225,29 @@ func _fire_trigger(trigger_name: String) -> void:
 
 ## `slot` -1 = next free position (today's index); a reinforcement passes its predecessor's slot.
 func add_enemy(enemy: Enemy, slot: int = -1) -> void:
-	enemy.enemy_name = "%s %d" % [enemy.enemy_name, _enemies.size() + 1]
+	if not enemy.unique_name:
+		enemy.enemy_name = "%s %d" % [enemy.enemy_name, _enemies.size() + 1]
 	print("[EVENT] Enemy added: %s (HP: %.0f)" % [enemy.enemy_name, enemy.max_health])
 	if slot < 0:
 		slot = _enemies.size()
 	_slot_of[enemy] = slot
 	_enemies.append(enemy)
+	enemy.find_ally = find_enemy_by_tag
 	$Enemies.add_child(enemy)
 	enemy.attack.connect(_on_enemy_attacked)
 	enemy.move_performed.connect(_on_enemy_move_performed.bind(enemy))
 	enemy.died.connect(_on_enemy_died.bind(enemy))
 	enemy_added.emit(enemy, slot, _total_expected_enemies)
+
+
+## The living enemy whose ally_tag matches, or null — the target of an ALLY-target enemy move.
+func find_enemy_by_tag(tag: StringName) -> Enemy:
+	if tag == &"":
+		return null
+	for e in _enemies:
+		if not e.is_dead and e.ally_tag == tag:
+			return e
+	return null
 
 
 ## Fill a dead enemy's slot from the reserve. Synchronous, so the player's target list never
@@ -264,6 +276,11 @@ func _run_next_enemy_turn() -> void:
 		enemy_turns_complete.emit()
 		return
 	_current_turn_enemy = _turn_queue.pop_front() as Enemy
+	# Killed earlier this round (friendly fire, reflect): a dead enemy's take_turn never ends its turn.
+	if _current_turn_enemy.is_dead:
+		_current_turn_enemy = null
+		_run_next_enemy_turn()
+		return
 	print("[ENEMY] %s's turn" % _current_turn_enemy.enemy_name)
 	enemy_turn_started.emit(_current_turn_enemy)
 	_current_turn_enemy.turn_ended.connect(_on_enemy_turn_ended, CONNECT_ONE_SHOT)

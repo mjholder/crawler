@@ -27,6 +27,10 @@ signal interrupted(move: EnemyMoveData)
 @export var luck: float = 0.0
 ## Dodge chance as a percent (AGI/100), decaying per successful dodge each round like the player's.
 @export var agility: float = 0.0
+## Identity other enemies' ALLY-target moves look up (EnemyMoveData.ally_tag). Empty = untargetable by allies.
+@export var ally_tag: StringName = &""
+## Named characters (Greg, Joe…) keep their name as-is instead of getting a " N" suffix on spawn.
+@export var unique_name: bool = false
 
 # --- Behavior ---
 @export var pattern: EnemyPatternData = null
@@ -47,6 +51,10 @@ var _winding_up: EnemyMoveData = null
 var _interrupt_pending: bool = false
 # Interrupt branch moves still to play before the pattern restarts at move 0.
 var _branch_queue: Array = []
+# Ally tags whose friendly fire landed on this enemy since it last acted (STRUCK_BY_ALLY moves).
+var _struck_by: Dictionary[StringName, bool] = {}
+## Set by CombatEvent: tag -> living ally Enemy or null. Lets ALLY_ALIVE moves check who's standing.
+var find_ally: Callable = Callable()
 
 
 func _ready() -> void:
@@ -72,6 +80,7 @@ func take_turn() -> void:
 	_winding_up = null
 	if has_preventing_status():
 		print("[ENEMY] %s is stunned! Turn skipped." % enemy_name)
+		_struck_by.clear()  # the stun swallows whatever beat the hit would have caused
 		_turn_pending = true
 		return
 	_turn_pending = true
@@ -103,10 +112,32 @@ func _begin_attack() -> void:
 ## _emit_attack(). Used for telegraphing the upcoming move on the HUD.
 func peek_next_move() -> EnemyMoveData:
 	if not _branch_queue.is_empty():
-		return _branch_queue.front() as EnemyMoveData
+		return _apply_condition(_branch_queue.front() as EnemyMoveData)
 	if pattern == null or pattern.moves.is_empty():
 		return null
-	return pattern.moves[_pattern_index] as EnemyMoveData
+	return _apply_condition(pattern.moves[_pattern_index] as EnemyMoveData)
+
+
+## Records that an ally's friendly-fire part landed on this enemy (game.gd, after a non-dodged hit).
+func note_struck_by(tag: StringName) -> void:
+	if tag != &"":
+		_struck_by[tag] = true
+
+
+## An ally-caused beat whose cause didn't happen (Joe dead, Boney's slap dodged) swaps to its fallback.
+func _apply_condition(move: EnemyMoveData) -> EnemyMoveData:
+	if move == null or move.fallback_move == null or _condition_met(move):
+		return move
+	return move.fallback_move
+
+
+func _condition_met(move: EnemyMoveData) -> bool:
+	match move.condition:
+		EnemyMoveData.Condition.ALLY_ALIVE:
+			return find_ally.is_valid() and find_ally.call(move.condition_ally_tag) != null
+		EnemyMoveData.Condition.STRUCK_BY_ALLY:
+			return _struck_by.has(move.condition_ally_tag)
+	return true
 
 
 func _emit_attack() -> void:
@@ -115,13 +146,16 @@ func _emit_attack() -> void:
 		# Patternless attack: apply Blunted here, since this path skips DamageEffect.
 		attack.emit(maxf(attack_damage + get_outgoing_attack_add(), 0.0))
 		return
+	_struck_by.clear()
 	move_performed.emit(move)
 	if not _branch_queue.is_empty():
 		_branch_queue.pop_front()
 		if _branch_queue.is_empty():
 			_pattern_index = 0  # interrupt branch done — the cycle starts over
 	else:
-		_pattern_index = (_pattern_index + 1) % pattern.moves.size()
+		_pattern_index += 1
+		if _pattern_index >= pattern.moves.size():
+			_pattern_index = clampi(pattern.loop_start, 0, pattern.moves.size() - 1)
 	if move.interruptible:
 		_winding_up = move
 

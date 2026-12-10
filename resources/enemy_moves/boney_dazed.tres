@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_move_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/boney_poke.tres" id="2_fallback"]
+
+[resource]
+script = ExtResource("1_script")
+move_name = "Dazed"
+description = "Boney is seeing stars — only if Joe's uppercut or sweep actually landed on him this round; otherwise he Pokes."
+target = 1
+effects = []
+animates = false
+condition = 2
+condition_ally_tag = &"joe"
+fallback_move = ExtResource("2_fallback")

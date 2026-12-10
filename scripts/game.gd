@@ -2,6 +2,7 @@ class_name Game
 extends Node2D
 
 const TARGET_OVERLAY_SCENE := preload("res://scenes/target.tscn")
+const FIRST_ACT_MAP := preload("res://scenes/world_map.tscn")
 
 ## Flat gold cost for one smith upgrade at the town Smith service (placeholder economy).
 const SMITH_COST := 25
@@ -80,6 +81,9 @@ var player: Player
 var current_event: Event = null
 # The enemy whose turn is resolving, so a dodge can name its attacker (player_dodged).
 var _acting_enemy: Enemy = null
+# True while an enemy's ALLY-target move part resolves. Friendly fire isn't the player's doing, so
+# the enemy_damaged / enemy_died bus emits and on-kill rewards are suppressed for its duration.
+var _friendly_fire: bool = false
 
 # --- World Map ---
 
@@ -87,6 +91,8 @@ var _pending_event_configs: Array[Dictionary] = []
 var _event_index: int = 0
 var _active_world_node: WorldMapNode = null
 var current_act: int = 1
+# Rolled once per run; each act's map is generated from a seed derived from it (see _act_seed()).
+var run_seed: int = 0
 
 # --- Targeting State ---
 
@@ -391,8 +397,12 @@ func _reset_run_state() -> void:
 func _on_character_created(p_name: String, class_data: PlayerClassData, background: BackgroundData = null, patron: PatronSaintData = null) -> void:
 	_reset_run_state()
 	player.initialize(p_name, class_data, background, patron)
+	run_seed = 0
+	while run_seed == 0:
+		run_seed = randi()
 	game_started = true
 	_gui.start_game()
+	_gui.swap_world_map(FIRST_ACT_MAP, _act_seed())
 	_enter_world_map()
 
 
@@ -406,14 +416,15 @@ func _on_continue_requested() -> void:
 	game_started = true
 	_gui.start_game()
 	current_act = save.current_act
-	if save.active_act_scene_path != _gui.get_world_map().scene_file_path:
-		var act_scene := load(save.active_act_scene_path) as PackedScene
-		if act_scene == null:
-			push_error("[GAME] Continue: could not load act map '%s' — save discarded" % save.active_act_scene_path)
-			SaveManager.clear()
-			_gui.return_to_main_menu()
-			return
-		_gui.swap_world_map(act_scene)
+	run_seed = save.run_seed
+	# Always rebuild from a fresh instance so the same seed regenerates the same map.
+	var act_scene := load(save.active_act_scene_path) as PackedScene
+	if act_scene == null:
+		push_error("[GAME] Continue: could not load act map '%s' — save discarded" % save.active_act_scene_path)
+		SaveManager.clear()
+		_gui.return_to_main_menu()
+		return
+	_gui.swap_world_map(act_scene, _act_seed())
 	_gui.get_world_map().apply_state_dict(save.world_map_node_states)
 	if save.active_world_node_path.is_empty():
 		_enter_world_map()
@@ -571,6 +582,10 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 			continue
 		if target is Enemy and (target as Enemy).is_dead:
 			continue
+		# Blind: a miss rolls before the target's dodge, so it never decays the target's dodge chance.
+		if target is Enemy and player.roll_miss():
+			_gui.log_message("You miss %s!" % (target as Enemy).enemy_name)
+			continue
 		# One crit roll per target governs the whole hit — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
 		Hit.resolve(attack_data.effects, player, target, crit_mult, weapon_ctx)
@@ -582,19 +597,56 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
 	# Mirror of _on_player_attack_hit for the enemy side: the game owns effect
 	# resolution because enemies hold no player reference.
-	var target: Node = enemy if move.target == EnemyMoveData.Target.SELF else player
+	if not move.animates:
+		_gui.log_message("%s loses a turn (%s)." % [enemy.enemy_name, move.move_name])
+	_resolve_enemy_move_part(enemy, move)
+	# Multi-part moves: each follow-up resolves in order, with its own target and crit roll.
+	for part in move.follow_ups:
+		if enemy.is_dead:
+			return
+		_resolve_enemy_move_part(enemy, part as EnemyMoveData)
+
+
+func _resolve_enemy_move_part(enemy: Enemy, part: EnemyMoveData) -> void:
+	if part == null:
+		return
+	if part.target == EnemyMoveData.Target.ALLY:
+		_resolve_friendly_fire(enemy, part)
+		return
+	var target: Node = enemy if part.target == EnemyMoveData.Target.SELF else player
 	# Enemies roll crit off their own LUCK (0 by default, so unauthored enemies never crit).
 	var crit_mult := Combatant.CRIT_MULTIPLIER if enemy.roll_crit() else 1.0
-	if target == player and move.move_type == Enums.MoveType.SPELL and player.roll_spell_absorb():
-		_absorb_spell_move(enemy, move, crit_mult)
+	if target == player and part.move_type == Enums.MoveType.SPELL and player.roll_spell_absorb():
+		_absorb_spell_move(enemy, part, crit_mult)
 		return
-	Hit.resolve(move.effects, enemy, target, crit_mult)
-	var deals_damage := move.effects.any(func(e): return e is DamageEffect)
+	Hit.resolve(part.effects, enemy, target, crit_mult)
+	var deals_damage := part.effects.any(func(e): return e is DamageEffect)
 	# Keep equipment retaliation procs firing (equipment.gd keys on enemy_attack_hit).
 	# The damage itself already reached the player via take_damage inside the effect,
 	# so the amount here is unused by the proc — pass 0.0.
-	if move.target == EnemyMoveData.Target.PLAYER and deals_damage:
+	if part.target == EnemyMoveData.Target.PLAYER and deals_damage:
 		enemy_attack_hit.emit({"enemy": enemy, "amount": 0.0})
+
+
+## An ALLY-target part hits another enemy by tag. A dead or absent ally skips just this part.
+func _resolve_friendly_fire(enemy: Enemy, part: EnemyMoveData) -> void:
+	if not current_event is CombatEvent:
+		return
+	var ally := (current_event as CombatEvent).find_enemy_by_tag(part.ally_tag)
+	if ally == null:
+		return
+	_gui.log_message("%s's %s hits %s." % [enemy.enemy_name, part.move_name, ally.enemy_name])
+	var crit_mult := Combatant.CRIT_MULTIPLIER if enemy.roll_crit() else 1.0
+	# A dodged hit doesn't count as struck, so the victim's ally-caused beat (dazed) won't play.
+	var dodged := [false]
+	var on_dodged := func() -> void: dodged[0] = true
+	ally.dodged.connect(on_dodged)
+	_friendly_fire = true
+	Hit.resolve(part.effects, enemy, ally, crit_mult)
+	_friendly_fire = false
+	ally.dodged.disconnect(on_dodged)
+	if not dodged[0]:
+		ally.note_struck_by(enemy.ally_tag)
 
 
 ## SpellAbsorbRider: the whole spell move is negated — no damage, no statuses, no retaliation procs —
@@ -729,6 +781,11 @@ func _enter_world_map(completed_node: WorldMapNode = null) -> void:
 	_gui.update_player_armor(player.armor, player.max_armor)
 	_gui.update_player_mana(player.mana, player.max_mana)
 	_gui.update_player_xp(player.experience, player.xp_to_next_level())
+
+
+## Per-act map seed: stable for a given run, different for each act.
+func _act_seed() -> int:
+	return hash([run_seed, current_act])
 
 
 func _exit_world_map() -> void:
@@ -892,7 +949,7 @@ func _advance_to_next_act(node: EndActMapNode) -> void:
 		_enter_victory()
 		return
 	current_act += 1
-	_gui.swap_world_map(node.next_act_scene)
+	_gui.swap_world_map(node.next_act_scene, _act_seed())
 	print("[GAME] Advancing to act %d" % current_act)
 	_enter_world_map()
 	SaveManager.write(self)
@@ -1168,17 +1225,21 @@ func _on_combat_enemy_added(enemy: Enemy, slot: int, slot_count: int) -> void:
 		_gui.spawn_enemy_damage(enemy, total, is_crit)
 		if is_crit and total > 0.0:
 			_gui.log_message("Critical hit! %s takes %d damage." % [enemy.enemy_name, int(total)])
+		if _friendly_fire:
+			return
 		enemy_damaged.emit({"enemy": enemy, "amount": amt}))
 	enemy.armor_changed.connect(func(cur: float, mx: float) -> void:
 		_gui.update_enemy_armor(enemy, cur, mx))
 	enemy.died.connect(func() -> void:
 		_gui.remove_enemy_health_bar(enemy)
 		_gui.log_message("%s is slain." % enemy.enemy_name)
+		if _friendly_fire:
+			return
 		enemy_died.emit({"enemy": enemy})
 		if player.mana_on_kill > 0.0:
 			player.restore_mana(player.mana_on_kill))
 	enemy.dodged.connect(func() -> void:
-		_gui.log_message("%s dodges your attack!" % enemy.enemy_name))
+		_gui.log_message(("%s dodges!" if _friendly_fire else "%s dodges your attack!") % enemy.enemy_name))
 	enemy.interrupted.connect(func(move: EnemyMoveData) -> void:
 		_gui.log_message("%s's %s is broken — stunned!" % [enemy.enemy_name, move.move_name]))
 	enemy.attack.connect(func(damage: float) -> void:

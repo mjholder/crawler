@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_move_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_5_flat.tres" id="2_new"]
+
+[resource]
+script = ExtResource("1_script")
+move_name = "Wide Slap"
+description = "The slap keeps going and smacks Greg too."
+target = 2
+ally_tag = &"greg"
+effects = [ExtResource("2_new")]

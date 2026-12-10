@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyPatternData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_pattern_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/greg_slap.tres" id="2_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/greg_slap.tres" id="3_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/greg_slap.tres" id="4_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/greg_spinning.tres" id="5_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/greg_spin_kick.tres" id="6_new"]
+
+[resource]
+script = ExtResource("1_script")
+pattern_name = "Greg"
+description = "Slap ×3 → Spinning → Spin Kick (clips Joe), then loops from the third Slap."
+moves = [ExtResource("2_new"), ExtResource("3_new"), ExtResource("4_new"), ExtResource("5_new"), ExtResource("6_new")]
+loop_start = 2

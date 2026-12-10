@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://brbnfv00v65s2" path="res://scenes/skeleton.tscn" id="1_base"]
+[ext_resource type="Resource" path="res://resources/enemy_patterns/joe.tres" id="2_pat"]
+
+[node name="SkeleJoe" instance=ExtResource("1_base")]
+enemy_name = "Joe"
+max_health = 40.0
+experience_value = 15
+defense = 5.0
+luck = 15.0
+agility = 10.0
+ally_tag = &"joe"
+unique_name = true
+pattern = ExtResource("2_pat")

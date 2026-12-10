@@ -817,11 +817,16 @@
 				},
 				{
 					"enum_values": {
+						"Ally": 2,
 						"Player": 0,
 						"Self": 1
 					},
 					"name": "target",
 					"type": "enum"
+				},
+				{
+					"name": "ally_tag",
+					"type": "StringName"
 				},
 				{
 					"enum_values": {
@@ -851,6 +856,33 @@
 					"type": "Array"
 				},
 				{
+					"element_type": "",
+					"name": "follow_ups",
+					"type": "Array"
+				},
+				{
+					"name": "animates",
+					"type": "bool"
+				},
+				{
+					"enum_values": {
+						"Ally Alive": 1,
+						"Always": 0,
+						"Struck By Ally": 2
+					},
+					"name": "condition",
+					"type": "enum"
+				},
+				{
+					"name": "condition_ally_tag",
+					"type": "StringName"
+				},
+				{
+					"name": "fallback_move",
+					"resource_type": "EnemyMoveData",
+					"type": "Resource"
+				},
+				{
 					"name": "icon",
 					"resource_type": "Texture2D",
 					"type": "Resource"
@@ -878,6 +910,10 @@
 					"element_type": "EnemyMoveData",
 					"name": "moves",
 					"type": "Array"
+				},
+				{
+					"name": "loop_start",
+					"type": "int"
 				}
 			],
 			"script": "res://scripts/enemy_pattern_data.gd"
@@ -1807,6 +1843,10 @@
 					"type": "bool"
 				},
 				{
+					"name": "miss_chance",
+					"type": "float"
+				},
+				{
 					"name": "crit_damage_add",
 					"type": "float"
 				},
@@ -2333,7 +2373,13 @@
 			"ALL_ENEMIES": 1,
 			"SELF": 0
 		},
+		"EnemyMoveData.Condition": {
+			"ALLY_ALIVE": 1,
+			"ALWAYS": 0,
+			"STRUCK_BY_ALLY": 2
+		},
 		"EnemyMoveData.Target": {
+			"ALLY": 2,
 			"PLAYER": 0,
 			"SELF": 1
 		},

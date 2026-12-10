@@ -78,6 +78,10 @@ enum Persistence { COMBAT, PERSISTENT }
 # (Player.effective_target_mode). Spells are unaffected.
 @export var widens_to_all_enemies: bool = false
 
+# Blind: 0–1 chance each of the bearer's weapon attacks misses a target outright. Rolled before the
+# target's dodge, so a miss never decays the target's dodge chance. The highest active value wins.
+@export var miss_chance: float = 0.0
+
 # Keen Edge: added to the bearer's crit damage multiplier, per stack (0.05 = +5%, so a 2× crit
 # becomes 2.05×). Damage only — crit-doubled status stacks are unaffected. See DamageEffect.
 @export var crit_damage_add: float = 0.0

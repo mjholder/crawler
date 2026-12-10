@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyMoveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_move_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/bolster_10_enemy.tres" id="2_new"]
+
+[resource]
+script = ExtResource("1_script")
+move_name = "Bolster"
+description = "Bone knits tighter around its ribs. Gains +10 armor through your next turn."
+target = 1
+effects = [ExtResource("2_new")]

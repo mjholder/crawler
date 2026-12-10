@@ -268,6 +268,19 @@ func get_incoming_attack_multiplier() -> float:
 	return mult
 
 
+## Blind: the bearer's highest active miss chance (0–1). Statuses don't stack it.
+func get_miss_chance() -> float:
+	var chance := 0.0
+	for instance in _active_statuses:
+		chance = maxf(chance, instance.data.miss_chance)
+	return clampf(chance, 0.0, 1.0)
+
+
+## One miss roll for one target of one attack. Rolled by the attacker before the target's dodge.
+func roll_miss() -> bool:
+	return randf() < get_miss_chance()
+
+
 ## Hyperfocus: true while any active status widens single-target actions to all enemies.
 func has_widened_targeting() -> bool:
 	for instance in _active_statuses:

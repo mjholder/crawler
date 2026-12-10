@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="EnemyPatternData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_pattern_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/lesser_skeleton_slash.tres" id="2_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/lesser_skeleton_bolster.tres" id="3_new"]
+[ext_resource type="Resource" path="res://resources/enemy_moves/lesser_skeleton_thrust.tres" id="4_new"]
+
+[resource]
+script = ExtResource("1_script")
+pattern_name = "Lesser Skeleton"
+description = "Slash → Bolster → Thrust, then repeat. Hit it hard before it bolsters, or wait out the extra armor."
+moves = [ExtResource("2_new"), ExtResource("3_new"), ExtResource("4_new")]

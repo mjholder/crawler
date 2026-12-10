@@ -7,12 +7,11 @@
 [ext_resource type="PackedScene" uid="uid://br6bt78br4bmu" path="res://scenes/world_map_node_dungeon.tscn" id="4_sh0tg"]
 [ext_resource type="PackedScene" uid="uid://d1irr22r3o36q" path="res://scenes/world_map_node_shop.tscn" id="5_27p3u"]
 [ext_resource type="PackedScene" path="res://scenes/rest_event.tscn" id="7_rest"]
-[ext_resource type="Resource" uid="uid://ct4crw6phrtwg" path="res://resources/dungeon_floors/standard_medium.tres" id="9_jp5nk"]
 [ext_resource type="Resource" uid="uid://dy5y2nanwc8sm" path="res://resources/shops/debug_shop.tres" id="10_0hitc"]
 [ext_resource type="PackedScene" uid="uid://cn4eqadpt0dkx" path="res://scenes/shop_event.tscn" id="10_6a477"]
-[ext_resource type="Resource" uid="uid://c5hc8vj4ih37d" path="res://resources/dungeon_floors/scripted_demo.tres" id="10_d3tmy"]
 [ext_resource type="PackedScene" uid="uid://c7ijg8k6e50p1" path="res://scenes/boss_event.tscn" id="12_1xmgx"]
 [ext_resource type="PackedScene" path="res://scenes/world_map_node_end_act.tscn" id="13_shrine"]
+[ext_resource type="PackedScene" path="res://scenes/world_map_node_slot.tscn" id="15_slot"]
 
 [node name="WorldMap" type="Control" unique_id=703812870]
 layout_mode = 3
@@ -24,6 +23,12 @@ offset_bottom = -724.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_qqero")
+dungeon_node_scene = ExtResource("4_sh0tg")
+rest_node_scene = ExtResource("3_qj3iy")
+shop_node_scene = ExtResource("5_27p3u")
+rest_scene = ExtResource("7_rest")
+shop_scene = ExtResource("10_6a477")
+shop_data = ExtResource("10_0hitc")
 initial_nodes = Array[NodePath]([NodePath("NodeContainer/WorldMapNodeRest0")])
 
 [node name="Background" type="TextureRect" parent="." unique_id=439935502]
@@ -56,7 +61,7 @@ offset_top = 221.0
 offset_right = 82.0
 offset_bottom = 261.0
 floor_tags = 2
-connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeRest2-1"), NodePath("../WorldMapNodeShop2-2")])
+connected_nodes = Array[NodePath]([NodePath("../MapSlot2-1"), NodePath("../MapSlot2-2")])
 
 [node name="WorldMapNodeDungeon1-2" parent="NodeContainer" unique_id=319778267 instance=ExtResource("4_sh0tg")]
 layout_mode = 0
@@ -65,62 +70,60 @@ offset_top = 227.0
 offset_right = 210.0
 offset_bottom = 267.0
 floor_tags = 2
-connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon2-3")])
+connected_nodes = Array[NodePath]([NodePath("../MapSlot2-3")])
 
-[node name="WorldMapNodeRest2-1" parent="NodeContainer" unique_id=694722775 instance=ExtResource("3_qj3iy")]
+[node name="MapSlot2-1" parent="NodeContainer" unique_id=694722775 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 40.0
 offset_top = 159.0
 offset_right = 80.0
 offset_bottom = 199.0
-rest_scene = ExtResource("7_rest")
-connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon3-1")])
+floor_tags = 2
+connected_nodes = Array[NodePath]([NodePath("../MapSlot3-1")])
 
-[node name="WorldMapNodeShop2-2" parent="NodeContainer" unique_id=514620726 instance=ExtResource("5_27p3u")]
+[node name="MapSlot2-2" parent="NodeContainer" unique_id=514620726 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 79.0
 offset_top = 166.0
 offset_right = 119.0
 offset_bottom = 206.0
-shop_scene = ExtResource("10_6a477")
-shop_data = ExtResource("10_0hitc")
-connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon3-1")])
+floor_tags = 2
+connected_nodes = Array[NodePath]([NodePath("../MapSlot3-1")])
 
-[node name="WorldMapNodeDungeon2-3" parent="NodeContainer" unique_id=1084603042 instance=ExtResource("4_sh0tg")]
+[node name="MapSlot2-3" parent="NodeContainer" unique_id=1084603042 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 177.0
 offset_top = 156.0
 offset_right = 217.0
 offset_bottom = 196.0
-floor = ExtResource("9_jp5nk")
-connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeRest3-2"), NodePath("../WorldMapNodeShop3-3")])
+floor_tags = 2
+connected_nodes = Array[NodePath]([NodePath("../MapSlot3-2"), NodePath("../MapSlot3-3")])
 
-[node name="WorldMapNodeDungeon3-1" parent="NodeContainer" unique_id=455926292 instance=ExtResource("4_sh0tg")]
+[node name="MapSlot3-1" parent="NodeContainer" unique_id=455926292 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 48.0
 offset_top = 85.0
 offset_right = 88.0
 offset_bottom = 125.0
-floor = ExtResource("10_d3tmy")
+floor_tags = 2
 connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon4")])
 
-[node name="WorldMapNodeRest3-2" parent="NodeContainer" unique_id=33038508 instance=ExtResource("3_qj3iy")]
+[node name="MapSlot3-2" parent="NodeContainer" unique_id=33038508 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 128.0
 offset_top = 87.0
 offset_right = 168.0
 offset_bottom = 127.0
-rest_scene = ExtResource("7_rest")
+floor_tags = 2
 connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon4")])
 
-[node name="WorldMapNodeShop3-3" parent="NodeContainer" unique_id=1512652345 instance=ExtResource("5_27p3u")]
+[node name="MapSlot3-3" parent="NodeContainer" unique_id=1512652345 instance=ExtResource("15_slot")]
 layout_mode = 0
 offset_left = 179.0
 offset_top = 94.0
 offset_right = 219.0
 offset_bottom = 134.0
-shop_scene = ExtResource("10_6a477")
-shop_data = ExtResource("10_0hitc")
+floor_tags = 2
 connected_nodes = Array[NodePath]([NodePath("../WorldMapNodeDungeon4")])
 
 [node name="WorldMapNodeEndAct" parent="NodeContainer" unique_id=216061146 instance=ExtResource("13_shrine")]

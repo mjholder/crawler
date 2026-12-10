@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://brbnfv00v65s2" path="res://scenes/skeleton.tscn" id="1_base"]
+[ext_resource type="Resource" path="res://resources/enemy_patterns/lesser_skeleton.tres" id="2_pat"]
+
+[node name="LesserSkeleton" instance=ExtResource("1_base")]
+enemy_name = "Lesser Skeleton"
+max_health = 25.0
+experience_value = 10
+defense = 10.0
+luck = 10.0
+agility = 10.0
+pattern = ExtResource("2_pat")

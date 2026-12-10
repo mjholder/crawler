@@ -1,6 +1,6 @@
 class_name RunSaveData extends Resource
 
-const VERSION: int = 2
+const VERSION: int = 3
 
 @export var version: int = VERSION
 @export var saved_at_unix: int = 0
@@ -12,6 +12,9 @@ const VERSION: int = 2
 # active_act_scene_path lets Continue rebuild the correct map before applying node states.
 @export var current_act: int = 1
 @export var active_act_scene_path: String = "res://scenes/world_map.tscn"
+
+# Rolled at run start. Each act's map (slot types + dungeon floors) is regenerated from it on Continue.
+@export var run_seed: int = 0
 
 # WorldMap node states keyed by path string relative to the WorldMap node
 @export var world_map_node_states: Dictionary = {}

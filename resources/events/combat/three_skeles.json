@@ -1,0 +1,29 @@
+{
+  "name": "three_skeles",
+  "waves": [
+    {
+      "enemies": [
+        {
+          "scene": "res://scenes/skele_greg.tscn",
+          "count": 1
+        },
+        {
+          "scene": "res://scenes/skele_joe.tscn",
+          "count": 1
+        },
+        {
+          "scene": "res://scenes/skele_boney.tscn",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": 45,
+    "gold": 25
+  },
+  "loot": {
+    "act": 1,
+    "tier": "mid"
+  }
+}

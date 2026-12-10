@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/map_slot_node.gd" id="1_vcn2f"]
+[ext_resource type="Texture2D" uid="uid://dvaexssxsglsq" path="res://resources/world_map/dungeon_unvisited.tres" id="2_ytvmy"]
+[ext_resource type="Texture2D" uid="uid://b2pnvyw6huetx" path="res://resources/world_map/dungeon_locked.tres" id="3_3c8kt"]
+[ext_resource type="Texture2D" uid="uid://b41d3anyfx13e" path="res://resources/world_map/dungeon_visited.tres" id="4_fpowt"]
+
+[node name="MapSlotNode" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_vcn2f")
+texture_available = ExtResource("2_ytvmy")
+texture_locked = ExtResource("3_3c8kt")
+texture_completed = ExtResource("4_fpowt")
+
+[node name="NodeButton" type="TextureButton" parent="."]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+texture_normal = ExtResource("2_ytvmy")
+
+[connection signal="pressed" from="NodeButton" to="." method="_on_node_button_pressed"]

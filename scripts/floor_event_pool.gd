@@ -54,6 +54,15 @@ func build() -> void:
 					_events_by_type[type].append(r)
 			efile = edir.get_next()
 
+	# DirAccess order isn't guaranteed; sort so a seeded RNG picks the same content every load.
+	_floors.sort_custom(_by_path)
+	for type in _events_by_type:
+		_events_by_type[type].sort_custom(_by_path)
+
+
+func _by_path(a: Resource, b: Resource) -> bool:
+	return a.resource_path < b.resource_path
+
 
 func all_floors() -> Array:
 	return _floors

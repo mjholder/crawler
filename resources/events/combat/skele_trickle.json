@@ -1,0 +1,22 @@
+{
+  "name": "skele_trickle",
+  "waves": [
+    {
+      "max_active": 1,
+      "enemies": [
+        {
+          "scene": "res://scenes/lesser_skeleton.tscn",
+          "count": 3
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": 30,
+    "gold": 15
+  },
+  "loot": {
+    "act": 1,
+    "tier": "low"
+  }
+}
