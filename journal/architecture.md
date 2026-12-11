@@ -471,6 +471,9 @@ classDiagram
     class AoeAttackProcRider {
         +Effect effect
     }
+    class UnarmedHitRider {
+        +Effect effect
+    }
     class CritDamageRider {
         +float bonus
     }
@@ -493,6 +496,7 @@ classDiagram
     class AttackData {
         +float power_coefficient
         +float upgrade_scale
+        +bool unarmed
     }
     class AttackChain {
         <<Resource>>
@@ -692,6 +696,8 @@ classDiagram
     DodgeProcRider o-- Effect : applied to wearer on dodge
     RiderData <|-- AoeAttackProcRider
     AoeAttackProcRider o-- Effect : applied to wearer on each all-enemies attack
+    RiderData <|-- UnarmedHitRider
+    UnarmedHitRider o-- Effect : added to each unarmed attack's hit
     RiderData <|-- CritDamageRider
     RiderData <|-- CritProcRider
     CritProcRider o-- Effect : one random effect per enemy crit

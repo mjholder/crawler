@@ -19,6 +19,16 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Unarmed attacks are an authored flag
+
+**Decision:** `AttackData` gains `unarmed: bool` (default false). It's set on the empty-hand Punch, Plate's Sucker Punch, Scale's Sucker Punch and South Paw, and the Hands of Tork's One/Two. The new `UnarmedHitRider` (`effect: Effect`) adds its effect to every unarmed attack the wearer makes. `Game._on_player_attack_hit` builds the effect list once: the attack's effects, plus `Player.unarmed_hit_effects()` when the attack is unarmed. That list goes to `Hit.resolve` for each target.
+**Date:** 2026-12-11
+**Daily:** [[daily/2026-12-11]]
+**Context:** The Spiked Gauntlets ([[armor-sets/spiked-gauntlets]]) say "unarmed attacks apply +1 Bleed". Until now the code only recognised the empty-hand Punch, by resource identity (`Player._UNARMED`), and the gauntlet-granted punches had no shared marker.
+**Alternatives considered:** (a) Check `attack_data == _UNARMED`. That misses Tork's One/Two and the other gauntlet punches. (b) Apply the effect from a `player_attack_hit` bus subscription. That runs outside `Hit.resolve`, so no HP-gating, no crit doubling and no per-target miss handling. (c) A general attack-tag system. More than this needs.
+**Rationale:** An authored flag lets any attack opt in from the content editor. Resolving the rider effects inside the same `Hit.resolve` call means the rider Bleed behaves exactly like a weapon's own Bleed (requires blood, doubles on a crit, skipped on a miss).
+**Trade-offs / risks:** The flag is per-attack, so new gauntlet attacks must remember to set it. The tooltip and attack preview don't show rider effects yet. A mainhand-granted unarmed attack uses the main weapon's context, so that weapon's `StackBonusRider` adds stacks to the rider Bleed too.
+
 ## Armor wears down each time it breaks
 
 **Decision:** Whenever a combatant's armor buffer goes from >0 to 0 in `_apply_defense`, max armor drops by 2 for the rest of the event. Player: each point goes to a random equipped armor-slot piece (HANDS/FEET/LEGS/TORSO/HEAD) that still has ≥2 DEF, so a piece never drops below 1. Wear is tracked per `ItemInstance` in `Player._armor_wear` and cleared in `reset_combat_state()` (on event exit). Enemy: its DEF counts as one piece (−2 per break, floor 1), and the wear is freed along with the enemy. Wear lowers `max_armor` right away and is subtracted in `refresh_armor()`. It does **not** lower the DEF stat, so the stat panel and DEF-scaled expressions don't change. New `armor_worn(lost)` signal on both, logged by `game.gd`.
