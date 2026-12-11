@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/damage_10_plus_half_str.tres" id="2_dmg"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Two"
+description = "A spiked left jab. Deals 10 + STR/2 damage."
+target_mode = 0
+cooldown = 2
+effects = Array[Resource]([ExtResource("2_dmg")])
+unarmed = true

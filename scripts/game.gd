@@ -579,6 +579,11 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 	# Weapon-anatomy context (power/scaling/scale) for this attack's damage expressions; the same
 	# for every target of the hit, so resolve it once.
 	var weapon_ctx := player.weapon_context_for(attack_data)
+	# Unarmed attacks also carry every equipped UnarmedHitRider's effect (Spiked Gauntlets' Bleed),
+	# resolved with the attack's own so HP-gating and crit stacking apply the same way.
+	var effects: Array = attack_data.effects
+	if attack_data.unarmed:
+		effects = attack_data.effects + player.unarmed_hit_effects()
 	for target in targets:
 		if target == null:
 			continue
@@ -590,7 +595,7 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 			continue
 		# One crit roll per target governs the whole hit — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
-		Hit.resolve(attack_data.effects, player, target, crit_mult, weapon_ctx)
+		Hit.resolve(effects, player, target, crit_mult, weapon_ctx)
 		_apply_player_crit_procs(target, crit_mult)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [attack_data.display_name, (target as Enemy).enemy_name])

@@ -51,6 +51,7 @@ const RESOURCE_SCRIPTS: Array[String] = [
 	"res://scripts/dodge_decay_rider.gd",
 	"res://scripts/dodge_proc_rider.gd",
 	"res://scripts/aoe_attack_proc_rider.gd",
+	"res://scripts/unarmed_hit_rider.gd",
 	"res://scripts/crit_damage_rider.gd",
 	"res://scripts/crit_proc_rider.gd",
 	"res://scripts/conditional_modifier.gd",

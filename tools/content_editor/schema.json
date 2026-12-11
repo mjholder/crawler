@@ -144,6 +144,10 @@
 					"type": "float"
 				},
 				{
+					"name": "unarmed",
+					"type": "bool"
+				},
+				{
 					"name": "display_name",
 					"type": "String"
 				},
@@ -2144,6 +2148,36 @@
 				}
 			],
 			"script": "res://scripts/tome_data.gd"
+		},
+		"UnarmedHitRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "effect",
+					"resource_type": "Effect",
+					"type": "Resource"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				}
+			],
+			"script": "res://scripts/unarmed_hit_rider.gd"
 		},
 		"WeaponData": {
 			"extends": "EquipmentData",

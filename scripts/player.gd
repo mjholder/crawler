@@ -1208,6 +1208,16 @@ func _apply_aoe_attack_effects() -> void:
 			(effect as Effect).apply(self, self)
 
 
+## UnarmedHitRider: extra effects every equipped rider adds to each unarmed attack's hit.
+func unarmed_hit_effects() -> Array:
+	var out: Array = []
+	if _inventory == null:
+		return out
+	for inst in _inventory.get_all_equipped_instances():
+		out.append_array(inst.unarmed_hit_effects())
+	return out
+
+
 ## Rolls whether an incoming enemy SPELL move is absorbed (SpellAbsorbRider). Chances add, capped at 1.
 func roll_spell_absorb() -> bool:
 	if _inventory == null:

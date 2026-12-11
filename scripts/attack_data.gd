@@ -14,3 +14,8 @@ extends ActionData
 ## once per hit, then ×coeff) doesn't compound. Default 2.0. See [[smithing]] and THE LAW in
 ## journal/ideas/weapon-anatomy-power-and-scaling.md (smithing only ever moves power).
 @export var upgrade_scale: float = 2.0
+
+## Marks a bare-handed / gauntleted strike: the empty-hand Punch and hand-armor attacks (Sucker
+## Punch, South Paw, Hands of Tork's One/Two). Every equipped UnarmedHitRider's effect is added to
+## this attack's hit in Game._on_player_attack_hit (Spiked Gauntlets' Bleed). Default false.
+@export var unarmed: bool = false

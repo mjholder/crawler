@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MainhandAttackRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/mainhand_attack_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/attacks/tork_one.tres" id="2_ref"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "One"
+description = "Hands of Tork (legendary Spiked Gauntlets). Grants the One mainhand attack."
+rarity = 4
+attack = ExtResource("2_ref")

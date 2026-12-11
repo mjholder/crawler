@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="UnarmedHitRider" format=3]
+
+[ext_resource type="Script" path="res://scripts/unarmed_hit_rider.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_bleed_2.tres" id="2_ref"]
+
+[resource]
+script = ExtResource("1_script")
+rider_name = "Tork's Spikes"
+description = "Hands of Tork (legendary Spiked Gauntlets). Unarmed attacks apply 2 Bleed."
+rarity = 4
+effect = ExtResource("2_ref")

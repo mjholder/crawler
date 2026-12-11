@@ -8,3 +8,4 @@ script = ExtResource("1_script")
 display_name = "Punch"
 description = "A bare-handed strike."
 effects = Array[Resource]([ExtResource("2_new")])
+unarmed = true

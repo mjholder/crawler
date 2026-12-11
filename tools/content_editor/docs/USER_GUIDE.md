@@ -34,7 +34,7 @@ here; `make guide-check` fails on any field without one.
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
 - [TagData](#tagdata)
-- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, MainhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider, DodgeDecayRider, DodgeProcRider, AoeAttackProcRider, CritDamageRider, CritProcRider](#riderdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, MainhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider, DodgeDecayRider, DodgeProcRider, AoeAttackProcRider, UnarmedHitRider, CritDamageRider, CritProcRider](#riderdata)
 - [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
@@ -528,6 +528,7 @@ cooldown, effects, icon, sound) and adds the per-attack damage knobs:
 |---|---|---|---|
 | `power_coefficient` | Multiplier on the weapon's `power` for this move (the `coeff` expression variable). `1.0` = the weapon's power as-is; a heavy swing might use `1.5`, a jab `0.6`. Damage buffs raise it at runtime. | Float | `1.0` |
 | `upgrade_scale` | Power this attack gains per smith level. Lower it for multi-hit attacks so their smithing bonus doesn't compound. | Float | `2.0` |
+| `unarmed` | Marks a bare-handed or gauntleted strike (the empty-hand Punch, Sucker Punch, South Paw, Hands of Tork's One/Two). Unarmed attacks also apply every equipped `UnarmedHitRider`'s effect, e.g. Spiked Gauntlets' Bleed. | Checkbox | `true` |
 
 **Example — Slash:**
 - `display_name`: `"Slash"`
@@ -690,6 +691,12 @@ Every rider has these base fields:
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
 | `effect` | Effect applied to the wearer each time they make an attack that hits all enemies: an attack whose target is all enemies (e.g. Cleave), or a single-target attack widened by a status such as Hyperfocus. Fires once per attack, not once per enemy hit. | Resource picker (`Effect`) | `apply_enrage.tres` |
+
+#### UnarmedHitRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `effect` | Effect added to every unarmed attack (an `AttackData` with `unarmed` on) the wearer makes, applied to each target it hits along with the attack's own effects. A status that needs blood (Bleed) only lands if the hit deals HP damage, and a crit doubles its stacks. | Resource picker (`Effect`) | `apply_bleed.tres` |
 
 #### CritDamageRider
 

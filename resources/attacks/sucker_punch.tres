@@ -11,3 +11,4 @@ description = "A gauntleted jab from the off hand. Deals 10 + STR damage and Stu
 target_mode = 0
 cooldown = 3
 effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_stun")])
+unarmed = true

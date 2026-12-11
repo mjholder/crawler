@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EquipmentData" format=3]
+
+[ext_resource type="Script" uid="uid://bfd1xsly2100j" path="res://scripts/equipment_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/arms_left.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/paper_doll/arms_right.png" id="3_tex"]
+[ext_resource type="Resource" path="res://resources/riders/sets/spiked/spiked_knuckles.tres" id="9_rider"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Spiked Gauntlets"
+description = "Iron gauntlets studded with spikes. Bare-fisted blows draw blood."
+paper_doll_front = ExtResource("2_tex")
+paper_doll_back = ExtResource("3_tex")
+stat_modifiers = {
+1: 12.0,
+0: 15.0
+}
+slot = 1
+price = 90
+base_rarity = 2
+default_riders = Array[RiderData]([ExtResource("9_rider")])

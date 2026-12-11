@@ -11,3 +11,4 @@ description = "A scaled left hook from the off hand. Deals 5 + AGI/2 damage and 
 target_mode = 0
 cooldown = 3
 effects = Array[Resource]([ExtResource("2_dmg"), ExtResource("3_fx")])
+unarmed = true

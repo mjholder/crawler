@@ -240,6 +240,15 @@ func aoe_attack_effects() -> Array:
 	return out
 
 
+## Effects added to each unarmed attack's hit, per target (from UnarmedHitRider).
+func unarmed_hit_effects() -> Array:
+	var out: Array = []
+	for rider in effective_riders():
+		if rider is UnarmedHitRider and (rider as UnarmedHitRider).effect != null:
+			out.append((rider as UnarmedHitRider).effect)
+	return out
+
+
 ## Spells granted directly to the item's hand, bypassing prep slots (from InnateSpellRider).
 func granted_innate_spells() -> Array:
 	var out: Array = []
