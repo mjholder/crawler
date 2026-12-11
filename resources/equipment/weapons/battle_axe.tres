@@ -13,7 +13,7 @@
 [ext_resource type="Texture2D" uid="uid://bj083b7w7egw7" path="res://assets/sprites/weapons/battle_axe/icon.png" id="8_pdf"]
 [ext_resource type="Script" uid="uid://bhd611piw5n14" path="res://scripts/proc_def.gd" id="9_procd"]
 [ext_resource type="Resource" path="res://resources/effects/apply_poison.tres" id="10_apply_poison"]
-[ext_resource type="Script" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
+[ext_resource type="Script" uid="uid://did4iwwcstadf" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
 
 [sub_resource type="Resource" id="ProcDef_poison_on_hit"]
 script = ExtResource("9_procd")
@@ -31,25 +31,23 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("4_sggdg")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 5.0
-},
-{
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": ExtResource("3_o157q")
 }],
-"loop": false,
+"loop": 0,
 "name": &"swing",
 "speed": 5.0
-},
-{
+}, {
 "frames": [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_4y2or")
 }],
-"loop": true,
+"loop": 1,
 "name": &"wind_up",
 "speed": 5.0
 }]
@@ -69,4 +67,3 @@ scene = ExtResource("5_weapon")
 price = 80
 attacks = Array[ExtResource("attack_chain_script")]([ExtResource("6_slash"), ExtResource("7_cleave"), ExtResource("3_mvkcj")])
 proc_effects = Array[Resource]([SubResource("ProcDef_poison_on_hit")])
-scaling_stat = 0

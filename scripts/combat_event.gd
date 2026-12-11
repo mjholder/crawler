@@ -36,9 +36,12 @@ var _current_wave_index: int = -1
 # --- Reinforcements ---
 
 # A wave with "max_active": N fields at most N enemies at once; the rest wait in _reserve and step
-# into a dead enemy's slot the moment it dies. Slots drive on-screen position (enemy_added).
+# into a dead enemy's slot once its death animation ends. Slots drive on-screen position (enemy_added).
 var _reserve: Array[PackedScene] = []
 var _slot_of: Dictionary = {}
+# Reinforcements claimed from _reserve but still waiting on a corpse's death animation. The wave
+# can't be cleared while any are in flight, even if every enemy on screen is dead.
+var _pending_reinforcements: int = 0
 
 
 # --- Public API ---
@@ -250,12 +253,19 @@ func find_enemy_by_tag(tag: StringName) -> Enemy:
 	return null
 
 
-## Fill a dead enemy's slot from the reserve. Synchronous, so the player's target list never
-## empties mid-action. The corpse stays in _enemies (live target refs stay valid) but is hidden
-## once its death animation ends so it doesn't overlap the newcomer.
+## Fill a dead enemy's slot from the reserve once its death animation finishes. The replacement
+## is claimed immediately (so a second death in the same hit can't double-claim or clear the wave),
+## then spawns after the corpse is hidden. The corpse stays in _enemies so live target refs stay valid.
+## The player's target list can be empty during the wait; game.gd re-grants control on arrival.
 func _spawn_reinforcement(fallen: Enemy) -> void:
 	var packed: PackedScene = _reserve.pop_front()
-	fallen.death_finished.connect(fallen.hide, CONNECT_ONE_SHOT)
+	_pending_reinforcements += 1
+	if not fallen._death_finished_emitted:
+		await fallen.death_finished
+	_pending_reinforcements -= 1
+	if phase != Phase.RUNNING:
+		return
+	fallen.hide()
 	var enemy := packed.instantiate() as Enemy
 	add_enemy(enemy, _slot_of.get(fallen, 0))
 	reinforcement_arrived.emit(enemy)
@@ -315,6 +325,8 @@ func _on_enemy_move_performed(move: EnemyMoveData, enemy: Enemy) -> void:
 func _on_enemy_died(fallen: Enemy) -> void:
 	if not _reserve.is_empty():
 		_spawn_reinforcement(fallen)
+		return
+	if _pending_reinforcements > 0:
 		return
 	var all_dead := _enemies.all(func(e: Enemy) -> bool: return e.is_dead)
 	if all_dead:

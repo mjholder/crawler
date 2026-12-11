@@ -479,6 +479,8 @@ func set_player(p: Player) -> void:
 	player.dodged.connect(_on_player_dodged)
 	player.armor_changed.connect(_on_player_armor_changed)
 	player.armor_absorbed.connect(_on_player_armor_absorbed)
+	player.armor_worn.connect(func(lost: int) -> void:
+		_gui.log_message("Your armor buckles (-%d max armor)." % lost))
 	player.temp_hp_changed.connect(_gui.update_player_temp_hp)
 	player.temp_hp_absorbed.connect(_on_player_temp_hp_absorbed)
 	player.status_resisted.connect(func(d: StatusData) -> void:
@@ -1230,6 +1232,8 @@ func _on_combat_enemy_added(enemy: Enemy, slot: int, slot_count: int) -> void:
 		enemy_damaged.emit({"enemy": enemy, "amount": amt}))
 	enemy.armor_changed.connect(func(cur: float, mx: float) -> void:
 		_gui.update_enemy_armor(enemy, cur, mx))
+	enemy.armor_worn.connect(func(lost: int) -> void:
+		_gui.log_message("%s's armor buckles (-%d max armor)." % [enemy.enemy_name, lost]))
 	enemy.died.connect(func() -> void:
 		_gui.remove_enemy_health_bar(enemy)
 		_gui.log_message("%s is slain." % enemy.enemy_name)
@@ -1264,19 +1268,25 @@ func _on_combat_enemy_turn_ended(enemy: Enemy) -> void:
 
 func _on_combat_wave_started() -> void:
 	combat_wave_started.emit({})
-	# A new wave that begins mid player-turn (the previous wave's last enemy fell to one
-	# hand while the other was still free) must hand control back: action_resolved already
-	# fired into the momentarily-empty encounter and bailed via its guard, leaving the bar
-	# disabled from _confirm_targeting. Keying off wave start (not raw enemy spawn) means a
-	# summoner adding minions during the enemy turn never re-grants control.
-	if state == Enums.TurnState.PLAYER_TURN and _targeting_action == "":
-		_refresh_action_bar()
-		_gui.set_player_turn(true)
+	_regrant_control_after_spawn()
 
 
 ## Deferred so the arrival logs after the fallen enemy's "is slain." line.
 func _on_combat_reinforcement_arrived(enemy: Enemy) -> void:
 	_gui.log_message.call_deferred("%s scurries in." % enemy.enemy_name)
+	_regrant_control_after_spawn()
+
+
+## Enemies that arrive mid player-turn (a new wave, or a reinforcement stepping in after the
+## last visible enemy's death animation) must hand control back: action_resolved already
+## fired into the momentarily-empty encounter and bailed via its guard, leaving the bar
+## disabled from _confirm_targeting. Keyed off wave start / reinforcement (not raw enemy
+## spawn) so a summoner adding minions during the enemy turn never re-grants control.
+## An action still in flight re-grants on its own action_resolved instead.
+func _regrant_control_after_spawn() -> void:
+	if state == Enums.TurnState.PLAYER_TURN and _targeting_action == "" and not player.is_action_resolving():
+		_refresh_action_bar()
+		_gui.set_player_turn(true)
 
 
 func _on_combat_wave_completed() -> void:

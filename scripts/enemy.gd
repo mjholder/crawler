@@ -12,6 +12,8 @@ signal attack(damage: float)
 signal move_performed(move: EnemyMoveData)
 ## Per-round armor buffer (DEF-derived) changed — current/maximum. UI listens to draw it.
 signal armor_changed(current: float, maximum: float)
+## The armor buffer was broken (drained to 0) and wore `lost` points off max armor for the event.
+signal armor_worn(lost: int)
 ## An attack missed this enemy on an AGI dodge roll.
 signal dodged
 ## An interruptible move (wind-up) was broken by HP loss — the enemy is stunned and branches.
@@ -35,12 +37,17 @@ signal interrupted(move: EnemyMoveData)
 # --- Behavior ---
 @export var pattern: EnemyPatternData = null
 
+const ARMOR_BREAK_WEAR := 2
+
 # --- State ---
 var health: float
 # Per-round armor buffer: absorbs incoming damage before HP. Refreshed to effective DEF each
 # round by CombatEvent (enemies take damage during the player's turn, so refresh at round start).
 var armor: float = 0.0
 var max_armor: float = 0.0
+# DEF points worn off max armor by buffer breaks this event (floor 1 DEF). Enemies are freed
+# with their event, so this never needs resetting.
+var _armor_wear: float = 0.0
 var is_dead: bool = false
 var _turn_pending: bool = false
 var _death_finished_emitted: bool = false
@@ -217,22 +224,39 @@ func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	var to_hp := floorf(amount * ratio)      # bypasses armor entirely
 	var remainder := amount - to_hp
 	var absorbed := minf(armor, remainder)
+	var had_armor := armor > 0.0
 	armor -= absorbed
 	if absorbed > 0.0:
 		armor_changed.emit(armor, max_armor)
+	if had_armor and armor <= 0.0:
+		_wear_armor()
 	# Fortify (a persistent armor pool) soaks whatever the round buffer couldn't, before HP.
 	absorbed += _absorb_fortify(remainder - absorbed)
 	return to_hp + (remainder - absorbed)
 
 
-## Refills the armor buffer to the current effective DEF (plus status armor_refresh_add). Called at each round start.
+## Refills the armor buffer to the current effective DEF, less this event's armor wear (plus status
+## armor_refresh_add). Called at each round start.
 ## Shatter: skipped while a suppressing status is active, so the buffer stays depleted.
 func refresh_armor() -> void:
 	if has_armor_refresh_suppressed():
 		return
-	max_armor = get_effective_stat(Enums.Stat.DEFENSE) + get_armor_refresh_add()
+	var def := get_effective_stat(Enums.Stat.DEFENSE)
+	max_armor = maxf(def - _armor_wear, minf(def, 1.0)) + get_armor_refresh_add()
 	armor = max_armor
 	armor_changed.emit(armor, max_armor)
+
+
+## Buffer broken: wear up to ARMOR_BREAK_WEAR points off max armor, keeping at least 1 DEF.
+## An enemy's DEF counts as a single armor piece. Lowers max_armor right away.
+func _wear_armor() -> void:
+	var lost := clampi(int(get_effective_stat(Enums.Stat.DEFENSE) - _armor_wear) - 1, 0, ARMOR_BREAK_WEAR)
+	if lost == 0:
+		return
+	_armor_wear += lost
+	max_armor = maxf(max_armor - lost, armor)
+	armor_changed.emit(armor, max_armor)
+	armor_worn.emit(lost)
 
 
 func _is_burst_bearer_defeated() -> bool:

@@ -42,6 +42,8 @@ signal armor_changed(current: float, maximum: float)
 ## fully_absorbed is true when the buffer ate the whole hit (no HP will be lost this
 ## hit) — lets listeners show a single "damage taken" number colored by outcome.
 signal armor_absorbed(absorbed: float, fully_absorbed: bool)
+## The armor buffer was broken (drained to 0) and wore `lost` points off max armor for the event.
+signal armor_worn(lost: int)
 ## Temporary HP pool changed (granted, drained by damage, or cleared at combat end).
 signal temp_hp_changed(current: float)
 ## A hit was (partly or wholly) soaked by temporary HP. fully_absorbed means no real HP was lost;
@@ -88,6 +90,9 @@ var health: float = 0.0
 # the start of each round (begin_turn). Transient combat state — not saved.
 var armor: float = 0.0
 var max_armor: float = 0.0
+# Armor wear: ItemInstance -> DEF points lost this event. Each buffer break wears ARMOR_BREAK_WEAR
+# points off random armor-slot pieces (floor 1 DEF each); cleared when the event ends.
+var _armor_wear: Dictionary = {}
 # Temporary HP: soaks damage after armor, before health. Healing never restores it and it doesn't
 # raise max_health. Lasts until damage drains it or combat ends. Transient combat state — not saved.
 var temp_hp: float = 0.0
@@ -155,6 +160,8 @@ var _patron_tier_index: int = -1         # which saint tier is active; -1 = none
 var _cond_eval: StatExprEval = StatExprEval.new()
 
 # Baseline action for an empty hand — a bare-handed punch.
+const ARMOR_BREAK_WEAR := 2
+const _ARMOR_SLOTS: Array[Enums.Slot] = [Enums.Slot.HANDS, Enums.Slot.FEET, Enums.Slot.LEGS, Enums.Slot.TORSO, Enums.Slot.HEAD]
 const _UNARMED: AttackData = preload("res://resources/equipment/weapons/unarmed_strike.tres")
 # The punch is backed by an innate Fists weapon so its power/scaling reach the hit through the
 # same weapon-anatomy path as any equipped weapon (fists aren't equippable, so it stays a bare
@@ -247,6 +254,7 @@ func reset_run_state() -> void:
 	_action_resolving = false
 	armor = 0.0
 	max_armor = 0.0
+	_armor_wear.clear()
 	temp_hp = 0.0
 	_reflectable_absorbed = 0.0
 	_status_resists_used.clear()
@@ -409,12 +417,13 @@ func begin_turn() -> void:
 	resolve_turn_start_bursts()
 
 
-## Refills the armor buffer to the current effective DEF (plus status armor_refresh_add). Called at the start of each round.
+## Refills the armor buffer to the current effective DEF, less this event's armor wear (plus status
+## armor_refresh_add). Called at the start of each round.
 ## Shatter: skipped while a suppressing status is active, so the buffer stays depleted.
 func refresh_armor() -> void:
 	if has_armor_refresh_suppressed():
 		return
-	max_armor = get_effective_stat(Enums.Stat.DEFENSE) + get_armor_refresh_add()
+	max_armor = get_effective_stat(Enums.Stat.DEFENSE) - _total_armor_wear() + get_armor_refresh_add()
 	armor = max_armor
 	armor_changed.emit(armor, max_armor)
 
@@ -435,6 +444,11 @@ func pass_turn() -> void:
 
 func is_slot_used(action_slot: ActionSlot) -> bool:
 	return _used_slots[action_slot]
+
+
+## True while an issued action is still animating / resolving.
+func is_action_resolving() -> bool:
+	return _action_resolving
 
 
 func is_offhand_locked() -> bool:
@@ -621,6 +635,7 @@ func reset_combat_state() -> void:
 	_clear_temp_hp()
 	_reflectable_absorbed = 0.0
 	_status_resists_used.clear()
+	_armor_wear.clear()
 
 
 ## Adds to the temporary HP pool. Repeat grants stack; there is no cap.
@@ -891,11 +906,56 @@ func _apply_defense(amount: float, pierce: float = 0.0) -> float:
 	var to_hp := floorf(amount * ratio)      # bypasses armor entirely
 	var remainder := amount - to_hp
 	var absorbed := minf(armor, remainder)
+	var had_armor := armor > 0.0
 	armor -= absorbed
 	if absorbed > 0.0:
 		armor_changed.emit(armor, max_armor)
+	if had_armor and armor <= 0.0:
+		_wear_armor()
 	absorbed += _absorb_fortify(remainder - absorbed)
 	return to_hp + (remainder - absorbed)
+
+
+## Buffer broken: wear ARMOR_BREAK_WEAR points off max armor, one point at a time on a random
+## equipped armor-slot piece that still has more than 1 DEF left. Lowers max_armor right away.
+func _wear_armor() -> void:
+	var lost := 0
+	for i in ARMOR_BREAK_WEAR:
+		var candidates: Array[ItemInstance] = []
+		for inst in _equipped_armor_pieces():
+			if _piece_def(inst) - int(_armor_wear.get(inst, 0)) >= 2:
+				candidates.append(inst)
+		if candidates.is_empty():
+			break
+		var piece: ItemInstance = candidates.pick_random()
+		_armor_wear[piece] = int(_armor_wear.get(piece, 0)) + 1
+		lost += 1
+	if lost == 0:
+		return
+	max_armor = maxf(max_armor - lost, armor)
+	armor_changed.emit(armor, max_armor)
+	armor_worn.emit(lost)
+
+
+## Sum of wear on the currently equipped armor pieces, each clamped so the piece keeps ≥1 DEF.
+func _total_armor_wear() -> float:
+	var total := 0
+	for inst in _equipped_armor_pieces():
+		total += clampi(int(_armor_wear.get(inst, 0)), 0, maxi(_piece_def(inst) - 1, 0))
+	return float(total)
+
+
+func _equipped_armor_pieces() -> Array[ItemInstance]:
+	var result: Array[ItemInstance] = []
+	for slot in _ARMOR_SLOTS:
+		var inst := _inventory.get_equipped_instance(slot)
+		if inst != null:
+			result.append(inst)
+	return result
+
+
+func _piece_def(inst: ItemInstance) -> int:
+	return int(inst.effective_stat_modifiers().get(Enums.Stat.DEFENSE, 0))
 
 
 # --- Equipment ---

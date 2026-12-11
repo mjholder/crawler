@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="AttackData" format=3 uid="uid://dmyt0yvxnjrft"]
 
 [ext_resource type="Script" uid="uid://ccpry8dqx7266" path="res://scripts/attack_data.gd" id="1_script"]
-[ext_resource type="Resource" path="res://resources/effects/buff_str_20_3t.tres" id="1_ynduh"]
+[ext_resource type="Resource" uid="uid://dqpxhic03cb8q" path="res://resources/effects/buff_str_20_3t.tres" id="1_ynduh"]
 
 [resource]
 script = ExtResource("1_script")
