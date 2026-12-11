@@ -19,6 +19,26 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Armor wears down each time it breaks
+
+**Decision:** Whenever a combatant's armor buffer goes from >0 to 0 in `_apply_defense`, max armor drops by 2 for the rest of the event. Player: each point goes to a random equipped armor-slot piece (HANDS/FEET/LEGS/TORSO/HEAD) that still has ≥2 DEF, so a piece never drops below 1. Wear is tracked per `ItemInstance` in `Player._armor_wear` and cleared in `reset_combat_state()` (on event exit). Enemy: its DEF counts as one piece (−2 per break, floor 1), and the wear is freed along with the enemy. Wear lowers `max_armor` right away and is subtracted in `refresh_armor()`. It does **not** lower the DEF stat, so the stat panel and DEF-scaled expressions don't change. New `armor_worn(lost)` signal on both, logged by `game.gd`.
+**Date:** 2026-12-10
+**Daily:** [[daily/2026-12-10]]
+**Context:** Refilling the buffer to full every round (see "DEF is a refreshing per-round armor buffer" below) makes high-DEF builds stagnant. The same buffer soaks the same damage every round, and a long fight feels the same as a short one.
+**Alternatives considered:** (a) Wear the DEF stat itself. That would also nerf DEF-scaled attacks and change the stat panel mid-fight. (b) Include offhand/rings in the pool of pieces. The user chose armor slots only.
+**Rationale:** Breaking the buffer now has a lasting payoff, so sustained pressure erodes even heavy armor, and long fights escalate. Spreading wear over pieces keeps a hook open for future per-piece display or repair effects.
+**Trade-offs / risks:** Big single hits that overflow the buffer and many small hits that just empty it wear the same amount. Brace/Bolster inflate the buffer, which makes a break less likely but doesn't add to what can wear. Gear swapped mid-event keeps its wear on the old instance (ignored while unequipped, cleared at event end). Wear isn't shown per piece yet. The only feedback is the shrinking bar and the log line.
+
+## Reinforcements wait for the fallen enemy's death animation
+
+**Decision:** Reverses the "spawn synchronously" part of "Reinforcements are a per-wave cap with a reserve" below. `CombatEvent._spawn_reinforcement` claims the next reserve scene immediately, bumps `_pending_reinforcements`, awaits the corpse's `death_finished`, hides it, and only then spawns the newcomer into its slot. `_on_enemy_died` won't clear the wave while any reinforcement is pending. `game._on_combat_reinforcement_arrived` now re-grants control through the same `_regrant_control_after_spawn()` helper as `_on_combat_wave_started`, skipped while `player.is_action_resolving()`.
+**Date:** 2026-12-10
+**Daily:** [[daily/2026-12-10]]
+**Context:** In Rats and Skele Trickle the replacement popped in on top of a corpse that was still playing its death animation, which read badly.
+**Alternatives considered:** (a) Keep the synchronous spawn but hide the newcomer until the animation ends. It would be targetable while invisible. (b) Pop from `_reserve` only after the animation. Two deaths in one hit (AoE) with one rat left in reserve would then see an empty reserve plus all-dead enemies and clear the wave early.
+**Rationale:** The objection to waiting was the locked action bar when the target list is briefly empty (Skele Trickle has `max_active: 1`). The wave-start path already solved that by re-granting control on arrival, so reinforcements reuse it. Claiming the scene up front plus the pending counter keeps the wave-clear check correct.
+**Trade-offs / risks:** During the animation the player can have no living target. With only one active enemy, the bar stays locked (including End Turn) until the newcomer arrives. A newcomer arriving after the enemy-turn snapshot no longer acts that round. Before, a kill during the player turn meant it always acted. A reinforcement that lands while the player is mid-targeting isn't added to the open candidate list until the next targeting.
+
 ## Ally-caused lose-turn beats are gated on their cause, with a fallback move
 
 **Decision:** `EnemyMoveData` gains `condition` (`ALWAYS` / `ALLY_ALIVE` / `STRUCK_BY_ALLY`), `condition_ally_tag` and `fallback_move`. `Enemy.peek_next_move` swaps in the fallback when the condition fails, and the pattern cursor advances as normal. `STRUCK_BY_ALLY` reads `Enemy._struck_by`. `game._resolve_friendly_fire` fills it through `note_struck_by` when a hit isn't dodged. The set clears whenever the enemy acts or is stunned. `ALLY_ALIVE` uses an `Enemy.find_ally` Callable that `CombatEvent.add_enemy` wires to `find_enemy_by_tag`. Three Skeles: Boney's Dazed needs Joe's hit (falls back to Poke), Greg's Spinning needs Boney's Wide Slap (falls back to Slap), and Joe's Ducking needs Boney alive (falls back to Bop).
@@ -774,6 +794,8 @@ carry no `on_expire`, and combat-end teardown already resets the relevant contex
 ---
 
 ## DEF is a refreshing per-round armor buffer; AGI dodge decays within a round
+
+> **Extended (2026-12-10)** by "Armor wears down each time it breaks" (above). Each time the buffer breaks, max armor drops by 2 for the rest of the event.
 
 **Decision:** Replace the flat-percentage defense and dodge formulas (below, 2026-05-19 —
 now **superseded**) on both `Player` and `Enemy`.
