@@ -12,11 +12,6 @@
     }
   ],
   "rewards": {
-    "experience": 30,
-    "gold": 15
-  },
-  "loot": {
-    "act": 1,
-    "tier": "low"
+    "loot_pool": "res://resources/loot_pools/act1_low.tres"
   }
 }

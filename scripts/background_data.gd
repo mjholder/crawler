@@ -16,7 +16,7 @@ extends Resource
 ## Gold the character starts the run with.
 @export var starting_gold: int = 0
 
-## Multiplier applied to gold rewarded by events. Read by game.gd._apply_rewards.
+## Multiplier applied to gold rewarded by events. Read by game.gd._resolve_rewards.
 @export var gold_reward_multiplier: float = 1.0
 
 ## Stacks onto ShopData.buy_price_multiplier (lower = cheaper buys).

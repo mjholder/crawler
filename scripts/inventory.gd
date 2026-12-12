@@ -272,6 +272,36 @@ func _add_instance_to_bag(inst: ItemInstance) -> bool:
 	return true
 
 
+## Public entry for adding an already-built instance (rolled loot carrying rarity/tags/riders) to
+## the bag. Ignores the dungeon lock — receiving loot is not equipping. False if the bag is full.
+func add_instance_to_bag(inst: ItemInstance) -> bool:
+	return _add_instance_to_bag(inst)
+
+
+## Removes and returns the bag instance at `index` (null if out of range). Deliberately ignores the
+## dungeon lock: dropping an item to make room on the reward screen is not an equip action.
+func discard_bag_at(index: int) -> ItemInstance:
+	if index < 0 or index >= _bag.size():
+		return null
+	var inst: ItemInstance = _bag[index]
+	_bag.remove_at(index)
+	bag_changed.emit()
+	return inst
+
+
+## Removes this exact instance from the bag (the shop sell path — instance identity, so selling a
+## smithed/rolled copy never takes a different copy of the same base). Respects the dungeon lock.
+func remove_instance_from_bag(inst: ItemInstance) -> bool:
+	if _dungeon_locked or inst == null:
+		return false
+	var index := _bag.find(inst)
+	if index == -1:
+		return false
+	_bag.remove_at(index)
+	bag_changed.emit()
+	return true
+
+
 ## Removes the first bag instance backed by `data` and returns it (null if absent), so callers can
 ## re-equip the SAME instance and keep its investment. Takes a base for back-compat with UI/shop.
 func remove_from_bag(data: EquipmentData) -> ItemInstance:
@@ -292,6 +322,11 @@ func remove_from_bag(data: EquipmentData) -> ItemInstance:
 
 func is_bag_full() -> bool:
 	return _bag.size() >= max_bag_size
+
+
+## Free bag slots remaining.
+func bag_space() -> int:
+	return maxi(max_bag_size - _bag.size(), 0)
 
 
 ## Bag contents as bases, for display/shop/UI back-compat (parallels get_equipped()).

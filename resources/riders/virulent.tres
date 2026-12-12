@@ -8,3 +8,4 @@ rider_name = "Virulent"
 description = "The venom runs hot and concentrated. Every affliction it inflicts bites deeper each turn — the same wound, worse."
 rarity = 2
 potency_bonus = 1
+weapon_only = true

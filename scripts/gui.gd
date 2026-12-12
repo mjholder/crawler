@@ -12,8 +12,8 @@ signal skill_check_complete(success: bool)
 signal rest_requested
 signal rest_complete
 signal node_selected(node: WorldMapNode)
-signal shop_buy_requested(item: EquipmentData)
-signal shop_sell_requested(item: EquipmentData)
+signal shop_buy_requested(item: ItemInstance)
+signal shop_sell_requested(item: ItemInstance)
 signal shop_leave_requested
 signal shrine_ascend_requested
 signal shrine_leave_requested
@@ -27,6 +27,10 @@ signal trainer_leave_requested
 signal town_travel_requested
 signal consumable_use_requested(index: int)
 signal continue_requested
+signal reward_claim_requested(index: int)
+signal reward_take_all_requested
+signal reward_discard_requested(bag_index: int)
+signal reward_continue_requested
 
 # --- Node References ---
 @onready var _character_creation: CharacterCreationPanel = $CharacterCreationPanel
@@ -77,6 +81,8 @@ signal continue_requested
 @onready var _shop_panel: ShopPanel = $ShopPanel
 @onready var _game_over_panel: GameOverPanel = $GameOverPanel
 @onready var _victory_panel: VictoryPanel = $VictoryPanel
+# Built in code (no node in game.tscn) — added as the last child in _ready so it draws on top.
+var _reward_panel: RewardPanel = null
 
 const ACTION_SCENE := preload("res://scenes/action.tscn")
 const DAMAGE_NUMBER_SCENE := preload("res://scenes/damage_number.tscn")
@@ -145,14 +151,21 @@ func _ready() -> void:
 	_level_up_panel.hide()
 	_level_up_panel.level_up_confirmed.connect(_on_level_up_confirmed)
 	_shop_panel.hide()
-	_shop_panel.buy_requested.connect(func(item: EquipmentData) -> void: shop_buy_requested.emit(item))
-	_shop_panel.sell_requested.connect(func(item: EquipmentData) -> void: shop_sell_requested.emit(item))
+	_shop_panel.buy_requested.connect(func(item: ItemInstance) -> void: shop_buy_requested.emit(item))
+	_shop_panel.sell_requested.connect(func(item: ItemInstance) -> void: shop_sell_requested.emit(item))
 	_shop_panel.leave_requested.connect(func() -> void: shop_leave_requested.emit())
 	_consumable_belt.consumable_pressed.connect(_on_consumable_belt_pressed)
 	_game_over_panel.hide()
 	_game_over_panel.main_menu_requested.connect(func() -> void: quit_to_main_requested.emit())
 	_victory_panel.hide()
 	_victory_panel.main_menu_requested.connect(func() -> void: quit_to_main_requested.emit())
+	_reward_panel = RewardPanel.new()
+	_reward_panel.name = "RewardPanel"
+	add_child(_reward_panel)
+	_reward_panel.claim_requested.connect(func(i: int) -> void: reward_claim_requested.emit(i))
+	_reward_panel.take_all_requested.connect(func() -> void: reward_take_all_requested.emit())
+	_reward_panel.discard_requested.connect(func(i: int) -> void: reward_discard_requested.emit(i))
+	_reward_panel.continue_requested.connect(func() -> void: reward_continue_requested.emit())
 	# Transient message toast (e.g. "Not enough mana"). Positioned below the HUD's
 	# left column, which now runs down to ~y208 (health/armor/magic + Bag/Gold row).
 	_player_status_label = Label.new()
@@ -825,12 +838,27 @@ func _on_level_up_confirmed() -> void:
 	level_up_complete.emit()
 
 
+# --- Reward Panel ---
+
+## Opens the spoils screen. `loot` / `bag` are Arrays of ItemInstance.
+func show_rewards(xp: int, gold: int, loot: Array, bag: Array, bag_max: int) -> void:
+	_reward_panel.show_rewards(xp, gold, loot, bag, bag_max)
+
+
+func refresh_rewards(loot: Array, bag: Array, bag_max: int) -> void:
+	_reward_panel.refresh(loot, bag, bag_max)
+
+
+func hide_rewards() -> void:
+	_reward_panel.hide()
+
+
 # --- Shop Panel ---
 
 func show_shop(
 	shop_name: String,
-	stock: Array[EquipmentData],
-	bag: Array[EquipmentData],
+	stock: Array,  # Array[ItemInstance]
+	bag: Array,  # Array[ItemInstance]
 	gold: int,
 	buy_mult: float,
 	sell_mult: float,
@@ -844,11 +872,11 @@ func hide_shop() -> void:
 	_shop_panel.hide()
 
 
-func refresh_shop_stock(stock: Array[EquipmentData], bag_full: bool) -> void:
+func refresh_shop_stock(stock: Array, bag_full: bool) -> void:
 	_shop_panel.refresh_stock(stock, bag_full)
 
 
-func refresh_shop_bag(bag: Array[EquipmentData], bag_full: bool) -> void:
+func refresh_shop_bag(bag: Array, bag_full: bool) -> void:
 	_shop_panel.refresh_bag(bag, bag_full)
 
 

@@ -42,8 +42,10 @@
 [ext_resource type="Resource" path="res://resources/equipment/armor/wizard/wizard_hat_rare.tres" id="40_wizard"]
 [ext_resource type="Resource" path="res://resources/equipment/armor/wizard/wizard_hat_epic.tres" id="41_wizard"]
 [ext_resource type="Resource" path="res://resources/equipment/armor/wizard/wizard_hat_legendary.tres" id="42_wizard"]
+[ext_resource type="Resource" path="res://resources/loot_pools/shop_pete_rolled.tres" id="43_stockpool"]
 
 [resource]
 script = ExtResource("1_l32en")
 shop_name = "Pete's Wares"
 stock = Array[ExtResource("2_nmile")]([ExtResource("3_4lbli"), ExtResource("4_vy8ti"), ExtResource("5_4snpc"), ExtResource("6_ddvdl"), ExtResource("7_0w417"), ExtResource("8_2gx12"), ExtResource("9_8xg62"), ExtResource("10_quilted"), ExtResource("11_quilted"), ExtResource("12_quilted"), ExtResource("13_quilted"), ExtResource("14_quilted"), ExtResource("15_steelweave"), ExtResource("16_steelweave"), ExtResource("17_steelweave"), ExtResource("18_steelweave"), ExtResource("19_steelweave"), ExtResource("20_studded"), ExtResource("21_studded"), ExtResource("22_studded"), ExtResource("23_studded"), ExtResource("24_studded"), ExtResource("25_scale"), ExtResource("26_scale"), ExtResource("27_scale"), ExtResource("28_scale"), ExtResource("29_scale"), ExtResource("30_padded"), ExtResource("31_padded"), ExtResource("32_padded"), ExtResource("33_padded"), ExtResource("34_padded"), ExtResource("35_spiked"), ExtResource("36_spiked"), ExtResource("37_spiked"), ExtResource("38_spiked"), ExtResource("39_wizard"), ExtResource("40_wizard"), ExtResource("41_wizard"), ExtResource("42_wizard")])
+stock_pool = ExtResource("43_stockpool")

@@ -3,8 +3,8 @@ extends Control
 
 # --- Signals ---
 
-signal buy_requested(item: EquipmentData)
-signal sell_requested(item: EquipmentData)
+signal buy_requested(item: ItemInstance)
+signal sell_requested(item: ItemInstance)
 signal leave_requested
 
 # --- Node References ---
@@ -29,13 +29,13 @@ signal leave_requested
 enum Mode { BUY, SELL }
 
 var _mode: Mode = Mode.BUY
-var _stock: Array[EquipmentData] = []
-var _bag: Array[EquipmentData] = []
+var _stock: Array = []  # Array[ItemInstance]
+var _bag: Array = []  # Array[ItemInstance]
 var _gold: int = 0
 var _buy_mult: float = 1.0
 var _sell_mult: float = 0.5
 var _bag_full: bool = false
-var _row_buttons: Dictionary = {}  # EquipmentData -> Button
+var _row_buttons: Dictionary = {}  # ItemInstance -> Button
 
 
 func _ready() -> void:
@@ -49,8 +49,8 @@ func _ready() -> void:
 
 func setup(
 	shop_name: String,
-	stock: Array[EquipmentData],
-	bag: Array[EquipmentData],
+	stock: Array,
+	bag: Array,
 	gold: int,
 	buy_mult: float,
 	sell_mult: float,
@@ -69,14 +69,14 @@ func setup(
 	_status_label.hide()
 
 
-func refresh_stock(stock: Array[EquipmentData], bag_full: bool) -> void:
+func refresh_stock(stock: Array, bag_full: bool) -> void:
 	_stock = stock
 	_bag_full = bag_full
 	if _mode == Mode.BUY:
 		_rebuild_list()
 
 
-func refresh_bag(bag: Array[EquipmentData], bag_full: bool) -> void:
+func refresh_bag(bag: Array, bag_full: bool) -> void:
 	_bag = bag
 	_bag_full = bag_full
 	if _mode == Mode.SELL:
@@ -126,11 +126,12 @@ func _rebuild_list() -> void:
 		child.queue_free()
 	_row_buttons.clear()
 
-	var items: Array[EquipmentData] = _stock if _mode == Mode.BUY else _bag
-	for item in items:
+	var items: Array = _stock if _mode == Mode.BUY else _bag
+	for item: ItemInstance in items:
 		var price := _get_display_price(item)
 		var btn : Button = _button.instantiate()
-		btn.text = "%s — %dg" % [item.item_name, price]
+		btn.text = "%s — %dg" % [item.base.item_name, price]
+		btn.add_theme_color_override("font_color", Enums.RARITY_COLORS.get(item.rarity, Color.WHITE))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _mode == Mode.BUY:
 			btn.disabled = price > _gold or _bag_full
@@ -142,14 +143,14 @@ func _rebuild_list() -> void:
 
 
 func _update_buy_disabled_states() -> void:
-	for item: EquipmentData in _row_buttons:
+	for item: ItemInstance in _row_buttons:
 		var btn: Button = _row_buttons[item]
 		btn.disabled = _get_display_price(item) > _gold or _bag_full
 
 
 # --- Row Handlers ---
 
-func _on_row_pressed(item: EquipmentData) -> void:
+func _on_row_pressed(item: ItemInstance) -> void:
 	if _mode == Mode.BUY:
 		buy_requested.emit(item)
 	else:
@@ -158,16 +159,31 @@ func _on_row_pressed(item: EquipmentData) -> void:
 
 # --- Detail Panel ---
 
-func _show_detail(item: EquipmentData) -> void:
+func _show_detail(item: ItemInstance) -> void:
+	var base := item.base
 	var price := _get_display_price(item)
-	_detail_name_label.text = item.item_name
+	var rarity_color: Color = Enums.RARITY_COLORS.get(item.rarity, Color.WHITE)
+	_detail_name_label.text = base.item_name
+	_detail_name_label.add_theme_color_override("font_color", rarity_color)
 	_detail_price_label.text = "Price: %dg" % price
-	var stats_text := _format_stat_modifiers(item.stat_modifiers)
-	if item.spell_cost_multiplier != 1.0:
-		var pct := int(round((1.0 - item.spell_cost_multiplier) * 100.0))
-		stats_text += "\n-%d%% Spell Cost" % pct
-	_detail_stats_label.text = stats_text
-	_detail_desc_label.text = item.description
+	var lines: Array[String] = [Enums.RARITY_NAMES.get(item.rarity, "")]
+	if base is TomeData:
+		var tome := base as TomeData
+		lines.append("Teaches: %s" % (tome.spell.display_name if tome.spell != null else "???"))
+	var stats_text := _format_stat_modifiers(base.stat_modifiers)
+	if stats_text != "":
+		lines.append(stats_text)
+	if base.spell_cost_multiplier != 1.0:
+		var pct := int(round((1.0 - base.spell_cost_multiplier) * 100.0))
+		lines.append("-%d%% Spell Cost" % pct)
+	for tag in item.tags:
+		if tag != null:
+			lines.append("◆ %s — %s" % [tag.tag_name, tag.description])
+	for rider in item.riders:
+		if rider != null:
+			lines.append("◆ %s — %s" % [rider.rider_name, rider.description])
+	_detail_stats_label.text = "\n".join(lines)
+	_detail_desc_label.text = base.description
 	_detail_panel.show()
 
 
@@ -177,10 +193,10 @@ func _hide_detail() -> void:
 
 # --- Helpers ---
 
-func _get_display_price(item: EquipmentData) -> int:
+func _get_display_price(item: ItemInstance) -> int:
 	if _mode == Mode.BUY:
-		return roundi(item.price * _buy_mult)
-	return roundi(item.price * _sell_mult)
+		return roundi(item.base.price * _buy_mult)
+	return roundi(item.base.price * _sell_mult)
 
 
 func _format_stat_modifiers(modifiers: Dictionary) -> String:

@@ -8,3 +8,4 @@ rider_name = "Worldrender"
 description = "Whatever this became, it no longer closes. Wounds it opens go on opening long after the blow has landed."
 rarity = 4
 bonus_stacks = 3
+weapon_only = true

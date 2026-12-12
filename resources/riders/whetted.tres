@@ -8,3 +8,4 @@ rider_name = "Whetted"
 description = "Someone has taken real care with this edge. What it opens stays open a little longer than it should."
 rarity = 1
 bonus_stacks = 1
+weapon_only = true

@@ -11,6 +11,7 @@ export interface DialogueConsequence {
 export interface DialogueRewards {
   experience: number;
   gold: number;
+  loot_pool?: string;
 }
 
 export interface DialogueNode {

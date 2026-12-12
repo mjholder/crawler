@@ -14,6 +14,12 @@ extends Resource
 @export var tag_name: String = ""
 @export var description: String = ""
 
+## Which loot tier this tag rolls at (LootGenerator draws one affix per tier from RARE up to the
+## item's rolled rarity). Metadata for generation, not a runtime gate.
+@export var rarity: Enums.Rarity = Enums.Rarity.RARE
+## When true, loot generation only rolls this tag onto WeaponData bases.
+@export var weapon_only: bool = false
+
 ## Weapon-anatomy deltas. power_delta shifts flat damage, scaling_delta the stat coefficient —
 ## e.g. "Fine Balance" raises scaling so every attack moves from X + STR*0.5 to X + STR.
 @export var power_delta: float = 0.0

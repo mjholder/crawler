@@ -14,7 +14,6 @@
 		"on_victory": "res://resources/dialogue/boss_victory.tres"
 	},
 	"rewards": {
-		"experience": 150,
-		"gold": 75
+		"loot_pool": "res://resources/loot_pools/act1_boss.tres"
 	}
 }

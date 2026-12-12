@@ -145,7 +145,7 @@ var _blessings: Array[BlessingData] = []
 var _blessing_subs: Dictionary = {}  # BlessingData -> Subscription
 
 # --- Character Creation Layers (background + patron saint) ---
-var gold_reward_multiplier: float = 1.0  # background bonus, read by game.gd._apply_rewards
+var gold_reward_multiplier: float = 1.0  # background bonus, read by game.gd._resolve_rewards
 var shop_buy_multiplier: float = 1.0     # background bonus, stacks onto ShopData
 var shop_sell_multiplier: float = 1.0    # background bonus, stacks onto ShopData
 var _background: BackgroundData = null
