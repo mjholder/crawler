@@ -19,6 +19,67 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Spell rarity lives on SpellData; loot and shops roll tomes by it
+
+**Decision:**
+- **Rarity source.** `SpellData.rarity` is the single source of truth for a spell's tier. `TomeData.item_rarity()` returns its spell's rarity, and `ItemInstance.wrap()` seeds an instance's rarity from `EquipmentData.item_rarity()` (which is `base_rarity` for everything else). So a tome is colored, displayed and saved at its spell's tier.
+- **Random tomes in loot.** `LootEntry` gains `kind` (`ITEM` / `RANDOM_TOME`). For a random-tome row, the pool's rarity roll chooses *which* tome drops: `LootGenerator` buckets `resources/tomes/` by spell rarity. If a tier has no tomes, it steps down to the nearest lower tier, then up.
+- **Rolled shop stock.** `ShopData.stock_pool` (an optional `LootPoolData`) is rolled by `game.gd` on each visit and passed as `rolled_stock` on top of the fixed `stock`. `LootPoolData.unique_items` stops duplicate bases in one roll.
+- **Shops deal in `ItemInstance`s end to end:** `ShopEvent._stock`, `ShopPanel`, the GUI relays, buy via `add_instance_to_bag`, and sell via a new `Inventory.remove_instance_from_bag`. Rolled rarity and affixes survive buying and selling, and the rows and detail are rarity-colored.
+**Date:** 2026-12-12
+**Daily:** [[daily/2026-12-12]]
+**Context:** Spells will get rarity tiers: pricier and more efficient, though the exact curve is still being brainstormed. Loot and shop tables have to respect spell rarity. Shops were fixed lists of bare `EquipmentData`, so they couldn't carry rolled rarity or affixes at all.
+**Alternatives considered:**
+- (a) Author rarity on each tome. That duplicates the spell's tier and can drift.
+- (b) Named tome entries only, with odds from weights. This doesn't scale as the spell library grows, and ignores the rarity roll.
+- (c) Tiered spell versions, like armor variants. Deferred until the spell design settles.
+- (d) Per-rarity price multipliers. Not chosen this pass.
+**Rationale:**
+- **One source of truth.** Rarity on the spell also covers innate and class-granted spells, which never pass through a tome.
+- **Random-tome rows** let a pool say "a spell of about this tier" without naming one. New tomes join pools automatically.
+- **Shops reuse `LootPoolData`,** so one table format drives both drops and stock.
+- **Instance-based shops** also fix a latent bug: selling removed the *first* bag item with the same base, so a smithed or rolled copy could vanish instead of the one clicked. The handler also paid before removing, even when the removal was refused.
+**Trade-offs / risks:**
+- **Metadata only.** Spell rarity doesn't yet change cost or power.
+- **Thin library.** There is only one tome (Mending, Common), so every random-tome roll yields it for now.
+- **Prices ignore rarity.** A rolled Rare weapon costs the same as a Common one, though armor variants carry their own prices.
+- **Unsaved stock.** Rolled stock rerolls on every visit, including after save/load.
+- **Folder-scan pool.** Random tomes come from a folder scan (`resources/tomes/`), so every tome there is eligible.
+
+## Event loot comes from LootPoolData and a spoils screen
+
+**Decision:** Events reference a reusable `LootPoolData` from their rewards dict (`"loot_pool": "res://resources/loot_pools/…tres"`). A pool holds a set `experience`, a `gold_min`/`gold_max` range, an `item_count_min`/`item_count_max` range, weighted `entries` (`LootEntry`: `item` + `weight`) and `rarity_weights`. `LootGenerator` (it owns a `RiderPool` and scans `resources/tags/`) rolls the pool into `ItemInstance`s:
+- **Rarity:** rolled per item, with the base's `base_rarity` as a floor.
+- **Armor variants:** armor authored as `_common` / `_rare` / `_epic` / `_legendary` siblings is swapped for the rolled tier's variant.
+- **Affix ladder:** one tag-or-rider per tier from `AFFIX_FLOOR` (Rare) up to the item's rarity, so a Legendary carries a Rare, an Epic and a Legendary affix. Each rung draws from that tier's combined `TagData` + `RiderData` pool. It skips `weapon_only` affixes on non-weapons and anything already on the item. Empty rungs are skipped.
+- **Consumables and tomes** never roll quality.
+
+`game.gd` splits the old `_apply_rewards` in two:
+- `_resolve_rewards` rolls the pool, adds any fixed `experience`/`gold`, applies `gold_reward_multiplier`, and folds fixed `tomes` into the item list.
+- `_grant_rewards` pays XP, gold and blessings immediately.
+
+Items go to a new code-built `RewardPanel`, which shows icon buttons with hover detail. Click claims an item into the bag, **Take all** claims until the bag is full, and **Drop** discards a bag item (bypassing the dungeon lock). **Continue** asks for confirmation if items remain, and anything unclaimed is lost. The rest of `_on_event_complete` (VICTORY, save, level-up, next event) now runs in `_continue_after_rewards()`, so the save never captures a half-claimed screen.
+**Date:** 2026-12-12
+**Daily:** [[daily/2026-12-12]]
+**Context:** Fixed `rewards` dicts gave identical payouts every time, and the `"loot": {act, tier}` placeholder on combat events was never read ([[ideas/event-loot-pools]]). Rolled drops are also the missing consumer for rarity, tags and riders ([[ideas/equipment-tags-and-riders]]).
+**Alternatives considered:**
+- (a) Replace the rewards dict with the pool outright. That would break dialogue nodes and skill checks that pay fixed XP/gold, so instead pools are one optional key and fixed values add on top.
+- (b) Auto-grant items with a log line. The user wanted to see and choose the drops, and to drop bag items to make room.
+- (c) Exactly one affix at the rolled tier. The user wanted a ladder of one per tier.
+- (d) Keep common stats on a rolled Epic armor piece. That would undercut the authored tier variants, so they are swapped in instead.
+**Rationale:**
+- **Pools are data.** Tuning act × tier rewards happens in `.tres` with no code, and every rewards dict (combat, skill-check, dialogue node) can point at one.
+- **The affix ladder** makes each rarity step visibly richer, and it reuses the existing pool-metadata `rarity` on riders, now also on tags.
+- **`weapon_only`** stops riders that act on the item's own attacks from landing inert on armor or rings.
+- **The spoils screen** turns the bag limit into a decision instead of a silent loss.
+**Trade-offs / risks:**
+- **Few non-weapon affixes.** Only Radiant is eligible for armor and rings, so a rolled Legendary chest usually carries a single affix. This needs content.
+- **Whetted** (an Uncommon rider) never rolls from loot while `AFFIX_FLOOR` is Rare.
+- **LCK is a hook only.** `roll_rarity(rng, _luck)` ignores luck ([[ideas/luck-crit-loot-quality]]).
+- **No mid-screen save.** Quitting while the spoils screen is up replays nothing, so the loot is simply gone.
+- **Shared pool XP.** All events on a pool share its XP, so Skele Trickle went from 30 to 25 XP when it moved onto `act1_low`.
+- **Variant swap is by filename.** The swap relies on the `_<rarity>.tres` filename convention.
+
 ## Unarmed attacks are an authored flag
 
 **Decision:** `AttackData` gains `unarmed: bool` (default false). It's set on the empty-hand Punch, Plate's Sucker Punch, Scale's Sucker Punch and South Paw, and the Hands of Tork's One/Two. The new `UnarmedHitRider` (`effect: Effect`) adds its effect to every unarmed attack the wearer makes. `Game._on_player_attack_hit` builds the effect list once: the attack's effects, plus `Player.unarmed_hit_effects()` when the attack is unarmed. That list goes to `Hit.resolve` for each target.

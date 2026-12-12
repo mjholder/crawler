@@ -6,7 +6,7 @@ const HELP = "combat-and-boss-events";
 
 interface Enemy { scene: string; count: number }
 interface Wave { enemies: Enemy[]; max_active?: number; on_clear_trigger?: string }
-interface Rewards { experience?: number; gold?: number }
+interface Rewards { loot_pool?: string; experience?: number; gold?: number }
 interface DialogueTriggers { on_start?: string; on_mid?: string; on_victory?: string }
 
 interface Props {
@@ -81,6 +81,10 @@ export function CombatEventForm({ json, onChange, isBoss, dialoguePaths, scenePa
 
       {/* Rewards */}
       <SectionHeader>Rewards</SectionHeader>
+      <div style={styles.row}>
+        <label style={styles.label}>loot_pool<FieldHelp section={HELP} field="loot_pool" /></label>
+        <input type="text" placeholder="res://resources/loot_pools/act1_low.tres" value={rewards.loot_pool ?? ""} onChange={(e) => setRewards({ ...rewards, loot_pool: e.target.value || undefined })} style={{ ...styles.numInput, width: 360 }} />
+      </div>
       <div style={styles.row}>
         <label style={styles.label}>experience<FieldHelp section={HELP} field="experience" /></label>
         <input type="number" step="1" value={rewards.experience ?? 0} onChange={(e) => setRewards({ ...rewards, experience: parseInt(e.target.value, 10) || 0 })} style={{ ...styles.numInput }} />

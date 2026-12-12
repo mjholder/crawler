@@ -33,6 +33,9 @@ var _pre_dialogue_state: Enums.TurnState = Enums.TurnState.NO_TURN
 # of its own, so the roll uses this node's generator.
 var _rng := RandomNumberGenerator.new()
 var _rider_pool := RiderPool.new()
+var _loot_generator := LootGenerator.new()
+# Rolled items still on the reward screen, unclaimed (Array[ItemInstance]). Lost on Continue.
+var _pending_loot: Array = []
 
 # --- Lifecycle Signal Bus ---
 # game.gd is the sole publisher. Statuses, blessings, and equipment procs subscribe here.
@@ -121,6 +124,7 @@ func _ready() -> void:
 	screen_center = screen_size / 2
 	_rng.randomize()
 	_rider_pool.build()
+	_loot_generator.build()
 	_setup_vignette()
 	set_player($Player)
 	$Player.position = screen_center
@@ -150,6 +154,10 @@ func _ready() -> void:
 	_gui.town_smith_requested.connect(_on_gui_town_smith_requested)
 	_gui.smith_upgrade_requested.connect(_on_gui_smith_upgrade_requested)
 	_gui.smith_leave_requested.connect(_on_gui_smith_leave_requested)
+	_gui.reward_claim_requested.connect(_on_gui_reward_claim_requested)
+	_gui.reward_take_all_requested.connect(_on_gui_reward_take_all_requested)
+	_gui.reward_discard_requested.connect(_on_gui_reward_discard_requested)
+	_gui.reward_continue_requested.connect(_on_gui_reward_continue_requested)
 	_gui.town_trainer_requested.connect(_on_gui_town_trainer_requested)
 	_gui.trainer_train_requested.connect(_on_gui_trainer_train_requested)
 	_gui.trainer_leave_requested.connect(_on_gui_trainer_leave_requested)
@@ -879,8 +887,23 @@ func _exit_event() -> void:
 func _on_event_complete() -> void:
 	print("[GAME] Event complete")
 	event_completed.emit({"event": current_event})
-	_apply_rewards(current_event.rewards)
+	var bundle := _resolve_rewards(current_event.rewards)
+	_grant_rewards(bundle)
 	_exit_event()
+	var items: Array = bundle["items"]
+	# The run ends on VICTORY — nothing to carry, so skip the spoils screen.
+	if items.is_empty() or state == Enums.TurnState.VICTORY:
+		_continue_after_rewards()
+		return
+	_pending_loot = items
+	var inventory := player.get_inventory()
+	_gui.show_rewards(bundle["experience"], bundle["gold"], _pending_loot,
+		inventory.get_bag_instances(), inventory.max_bag_size)
+
+
+## The rest of event completion, run once loot is settled (directly, or when the reward screen
+## closes). Saving happens here so the save never captures a half-claimed spoils screen.
+func _continue_after_rewards() -> void:
 	if state == Enums.TurnState.VICTORY:
 		SaveManager.clear()
 		if player.pending_stat_points > 0:
@@ -934,6 +957,7 @@ func _start_next_dungeon_event() -> void:
 		data = data.duplicate()
 		data["buy_mult_player"] = player.shop_buy_multiplier
 		data["sell_mult_player"] = player.shop_sell_multiplier
+		data["rolled_stock"] = _roll_shop_stock(data.get("shop") as ShopData)
 	event.initialize(data)
 	_enter_event(event)
 
@@ -1012,22 +1036,30 @@ func _on_gui_rest_complete() -> void:
 
 # --- Shop ---
 
-func _on_shop_requested(shop_name: String, stock: Array[EquipmentData], buy_mult: float, sell_mult: float) -> void:
+## Extra stock rolled per visit from ShopData.stock_pool (empty when the shop has none). The pool's
+## XP/gold are ignored — only its items are used.
+func _roll_shop_stock(shop: ShopData) -> Array:
+	if shop == null or shop.stock_pool == null:
+		return []
+	return _loot_generator.roll_pool(shop.stock_pool, _rng, int(player.get_effective_stat(Enums.Stat.LUCK)))["items"]
+
+
+func _on_shop_requested(shop_name: String, stock: Array, buy_mult: float, sell_mult: float) -> void:
 	var inventory: Inventory = player.get_node("Inventory")
-	_gui.show_shop(shop_name, stock, inventory.get_bag(), player.gold, buy_mult, sell_mult, inventory.is_bag_full())
+	_gui.show_shop(shop_name, stock, inventory.get_bag_instances(), player.gold, buy_mult, sell_mult, inventory.is_bag_full())
 
 
-func _on_shop_stock_changed(stock: Array[EquipmentData]) -> void:
+func _on_shop_stock_changed(stock: Array) -> void:
 	var inventory: Inventory = player.get_node("Inventory")
 	_gui.refresh_shop_stock(stock, inventory.is_bag_full())
 
 
 func _on_shop_bag_changed() -> void:
 	var inventory: Inventory = player.get_node("Inventory")
-	_gui.refresh_shop_bag(inventory.get_bag(), inventory.is_bag_full())
+	_gui.refresh_shop_bag(inventory.get_bag_instances(), inventory.is_bag_full())
 
 
-func _on_gui_shop_buy_requested(item: EquipmentData) -> void:
+func _on_gui_shop_buy_requested(item: ItemInstance) -> void:
 	if not current_event is ShopEvent:
 		return
 	var se := current_event as ShopEvent
@@ -1042,18 +1074,19 @@ func _on_gui_shop_buy_requested(item: EquipmentData) -> void:
 	_gui.show_shop_status("")
 	player.spend_gold(price)
 	se.on_buy(item)
-	inventory.add_to_bag(item)
+	inventory.add_instance_to_bag(item)
 
 
-func _on_gui_shop_sell_requested(item: EquipmentData) -> void:
+func _on_gui_shop_sell_requested(item: ItemInstance) -> void:
 	if not current_event is ShopEvent:
 		return
 	var se := current_event as ShopEvent
 	var inventory: Inventory = player.get_node("Inventory")
-	var price := se.get_sell_price(item)
-	player.add_gold(price)
+	# Remove first: pay only if this exact instance actually left the bag.
+	if not inventory.remove_instance_from_bag(item):
+		return
+	player.add_gold(se.get_sell_price(item))
 	se.on_sell(item)
-	inventory.remove_from_bag(item)
 
 
 func _on_gui_shop_leave_requested() -> void:
@@ -1442,22 +1475,91 @@ func quit_to_main() -> void:
 
 # --- Helper Functions ---
 
-func _apply_rewards(r: Dictionary) -> void:
-	var xp: int = r.get("experience", 0)
-	var gold: int = roundi(r.get("gold", 0) * player.gold_reward_multiplier)
+## Turns an event's rewards dict into concrete rewards. Dict keys (all optional): `experience`,
+## `gold`, `loot_pool` (res:// path to a LootPoolData), `blessings` (Array[BlessingData]), `tomes`
+## (Array[TomeData]). A pool's XP/gold add to any fixed values; its rolled items and any fixed tomes
+## become `items` (Array[ItemInstance]) so they share the reward screen and the bag-full rule.
+## Gold has the player's gold_reward_multiplier applied.
+func _resolve_rewards(r: Dictionary) -> Dictionary:
+	var xp: int = int(r.get("experience", 0))
+	var gold: int = int(r.get("gold", 0))
+	var items: Array = []
+	var pool_path: String = r.get("loot_pool", "")
+	if pool_path != "":
+		var pool := load(pool_path) as LootPoolData
+		if pool == null:
+			push_warning("[GAME] loot_pool '%s' is not a LootPoolData" % pool_path)
+		else:
+			# LCK hook: forwarded to LootPoolData.roll_rarity, unused until loot-quality math lands.
+			var rolled := _loot_generator.roll_pool(pool, _rng, int(player.get_effective_stat(Enums.Stat.LUCK)))
+			xp += int(rolled["experience"])
+			gold += int(rolled["gold"])
+			items.append_array(rolled["items"])
+	for t in r.get("tomes", []):
+		if t is TomeData:
+			items.append(ItemInstance.wrap(t as TomeData))
+	return {
+		"experience": xp,
+		"gold": roundi(gold * player.gold_reward_multiplier),
+		"blessings": r.get("blessings", []),
+		"items": items,
+	}
+
+
+## Grants the immediate parts of a resolved bundle (XP, gold, blessings). Items wait for the
+## reward screen.
+func _grant_rewards(bundle: Dictionary) -> void:
+	var xp: int = bundle["experience"]
+	var gold: int = bundle["gold"]
 	if xp > 0:
 		player.add_experience(xp)
 	if gold > 0:
 		player.add_gold(gold)
-	var blessings: Array = r.get("blessings", [])
+	if xp > 0 or gold > 0:
+		_gui.log_message("Spoils: +%d XP, +%d gold." % [xp, gold])
+	var blessings: Array = bundle["blessings"]
 	for b in blessings:
 		if b is BlessingData:
 			player.add_blessing(b)
-	var tomes: Array = r.get("tomes", [])
-	for t in tomes:
-		if t is TomeData:
-			player.get_inventory().add_to_bag(t as TomeData)
-	print("[GAME] Rewards applied: %d XP, %d gold, %d blessings, %d tomes" % [xp, gold, blessings.size(), tomes.size()])
+	print("[GAME] Rewards: %d XP, %d gold, %d blessings, %d items" % [xp, gold, blessings.size(), bundle["items"].size()])
+
+
+# --- Reward Screen ---
+
+func _on_gui_reward_claim_requested(index: int) -> void:
+	if index < 0 or index >= _pending_loot.size():
+		return
+	if not player.get_inventory().add_instance_to_bag(_pending_loot[index]):
+		return
+	_pending_loot.remove_at(index)
+	_refresh_reward_screen()
+
+
+func _on_gui_reward_take_all_requested() -> void:
+	var inventory := player.get_inventory()
+	while not _pending_loot.is_empty() and inventory.add_instance_to_bag(_pending_loot[0]):
+		_pending_loot.remove_at(0)
+	_refresh_reward_screen()
+
+
+func _on_gui_reward_discard_requested(bag_index: int) -> void:
+	var dropped := player.get_inventory().discard_bag_at(bag_index)
+	if dropped != null:
+		_gui.log_message("You leave %s behind." % dropped.base.item_name)
+	_refresh_reward_screen()
+
+
+func _on_gui_reward_continue_requested() -> void:
+	for inst in _pending_loot:
+		_gui.log_message("You leave %s behind." % (inst as ItemInstance).base.item_name)
+	_pending_loot.clear()
+	_gui.hide_rewards()
+	_continue_after_rewards()
+
+
+func _refresh_reward_screen() -> void:
+	var inventory := player.get_inventory()
+	_gui.refresh_rewards(_pending_loot, inventory.get_bag_instances(), inventory.max_bag_size)
 
 
 func _scale_sprite_to_viewport(sprite: AnimatedSprite2D) -> void:

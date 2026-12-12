@@ -8,3 +8,4 @@ rider_name = "Plaguebearer"
 description = "The metal has stopped being merely sharp. Every affliction it leaves behind eats far deeper with each passing turn."
 rarity = 3
 potency_bonus = 2
+weapon_only = true

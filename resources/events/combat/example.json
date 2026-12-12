@@ -5,7 +5,6 @@
 		{ "enemies": [{ "scene": "res://scenes/skeleton_skirmisher.tscn", "count": 2 }] }
 	],
 	"rewards": {
-		"experience": 30,
-		"gold": 10
+		"loot_pool": "res://resources/loot_pools/act1_low.tres"
 	}
 }

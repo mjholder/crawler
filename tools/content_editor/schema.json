@@ -68,6 +68,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/aoe_attack_proc_rider.gd"
@@ -97,6 +101,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/armor_reflect_rider.gd"
@@ -480,6 +488,11 @@
 					"type": "String"
 				},
 				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
 					"name": "sprite_frames",
 					"resource_type": "SpriteFrames",
 					"type": "Resource"
@@ -631,6 +644,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/crit_damage_rider.gd"
@@ -661,6 +678,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/crit_proc_rider.gd"
@@ -744,6 +765,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/dodge_decay_rider.gd"
@@ -774,6 +799,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/dodge_proc_rider.gd"
@@ -932,6 +961,11 @@
 				{
 					"name": "description",
 					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
 				},
 				{
 					"name": "sprite_frames",
@@ -1136,9 +1170,81 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/innate_spell_rider.gd"
+		},
+		"LootEntry": {
+			"extends": "",
+			"properties": [
+				{
+					"enum_values": {
+						"Item": 0,
+						"Random Tome": 1
+					},
+					"name": "kind",
+					"type": "enum"
+				},
+				{
+					"name": "item",
+					"resource_type": "EquipmentData",
+					"type": "Resource"
+				},
+				{
+					"name": "weight",
+					"type": "int"
+				}
+			],
+			"script": "res://scripts/loot_entry.gd"
+		},
+		"LootPoolData": {
+			"extends": "",
+			"properties": [
+				{
+					"name": "display_name",
+					"type": "String"
+				},
+				{
+					"name": "experience",
+					"type": "int"
+				},
+				{
+					"name": "gold_min",
+					"type": "int"
+				},
+				{
+					"name": "gold_max",
+					"type": "int"
+				},
+				{
+					"name": "item_count_min",
+					"type": "int"
+				},
+				{
+					"name": "item_count_max",
+					"type": "int"
+				},
+				{
+					"element_type": "LootEntry",
+					"name": "entries",
+					"type": "Array"
+				},
+				{
+					"key_type": "",
+					"name": "rarity_weights",
+					"type": "Dictionary",
+					"value_type": ""
+				},
+				{
+					"name": "unique_items",
+					"type": "bool"
+				}
+			],
+			"script": "res://scripts/loot_pool_data.gd"
 		},
 		"MainhandAttackRider": {
 			"extends": "RiderData",
@@ -1166,6 +1272,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/mainhand_attack_rider.gd"
@@ -1195,6 +1305,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/mana_capacity_rider.gd"
@@ -1239,6 +1353,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/offhand_attack_rider.gd"
@@ -1393,6 +1511,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/potency_rider.gd"
@@ -1501,6 +1623,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/power_rider.gd"
@@ -1563,6 +1689,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/rider_data.gd"
@@ -1586,6 +1716,11 @@
 				{
 					"name": "sell_price_multiplier",
 					"type": "float"
+				},
+				{
+					"name": "stock_pool",
+					"resource_type": "LootPoolData",
+					"type": "Resource"
 				}
 			],
 			"script": "res://scripts/shop_data.gd"
@@ -1629,6 +1764,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/spell_absorb_rider.gd"
@@ -1643,6 +1782,17 @@
 				{
 					"name": "power",
 					"type": "float"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
 				},
 				{
 					"name": "display_name",
@@ -1708,6 +1858,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/spell_power_rider.gd"
@@ -1737,6 +1891,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/stack_bonus_rider.gd"
@@ -1921,6 +2079,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/status_resist_rider.gd"
@@ -1950,6 +2112,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/status_stack_rider.gd"
@@ -1964,6 +2130,21 @@
 				{
 					"name": "description",
 					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				},
 				{
 					"name": "power_delta",
@@ -2021,6 +2202,11 @@
 				{
 					"name": "description",
 					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
 				},
 				{
 					"name": "sprite_frames",
@@ -2175,6 +2361,10 @@
 					},
 					"name": "rarity",
 					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
 				}
 			],
 			"script": "res://scripts/unarmed_hit_rider.gd"
@@ -2242,6 +2432,11 @@
 				{
 					"name": "description",
 					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
 				},
 				{
 					"name": "sprite_frames",
@@ -2504,6 +2699,10 @@
 			"NO_TURN": 0,
 			"PLAYER_TURN": 1,
 			"VICTORY": 6
+		},
+		"LootEntry.Kind": {
+			"ITEM": 0,
+			"RANDOM_TOME": 1
 		},
 		"PowerBuffEffect.Mode": {
 			"COEFF_ADD": 1,

@@ -42,6 +42,7 @@ here; `make guide-check` fails on any field without one.
 - [ConsumableData](#consumabledata)
 - [PlayerClassData](#playerclassdata)
 - [ShopData](#shopdata)
+- [LootPoolData / LootEntry](#lootpooldata)
 - [BlessingData](#blessingdata)
 - [BackgroundData](#backgrounddata)
 - [PatronSaintData](#patronsaintdata)
@@ -270,12 +271,14 @@ Each trigger is a path picker pointing to a `.json` dialogue file (the sibling
 JSON for a `DialogueData`, not the `.tres`). Click `→` to navigate to and edit
 the linked dialogue.
 
-**Rewards** — XP and gold given to the player on event completion.
+**Rewards** — what the player gets on event completion. Normally just a `loot_pool`; fixed
+`experience` / `gold` are added on top of whatever the pool rolls.
 
 | Field | What it controls |
 |---|---|
-| `experience` | XP granted when the event completes. |
-| `gold` | Gold granted when the event completes (scaled by the background's `gold_reward_multiplier`). |
+| `loot_pool` | `res://` path to a [LootPoolData](#lootpooldata) `.tres`. Rolls XP, gold and items when the event completes; items are offered on the spoils screen. |
+| `experience` | Fixed XP granted when the event completes (added to the pool's). |
+| `gold` | Fixed gold granted when the event completes, added to the pool's (both scaled by the background's `gold_reward_multiplier`). |
 
 **Example — a two-wave combat encounter:**
 - Wave 1: `res://scenes/skeleton.tscn` × 2
@@ -463,6 +466,7 @@ pieces all extend this.
 |---|---|---|---|
 | `item_name` | Display name shown in the UI. | Text | `"Plate Helm"` |
 | `description` | Flavour/tooltip text. | Textarea | `"Forged iron protection."` |
+| `icon` | Icon shown on the reward (spoils) screen. Optional — falls back to the first `idle` frame of `sprite_frames`, then `paper_doll_front`, then the item name as text. | Asset picker (Texture2D) | |
 | `sprite_frames` | Animation frames for the weapon hand or paper-doll layer. | Asset picker (SpriteFrames) | |
 | `paper_doll_front` | Texture drawn on top of the character silhouette (front layer). | Asset picker (Texture2D) | |
 | `paper_doll_back` | Texture drawn behind the character silhouette (back layer). | Asset picker (Texture2D) | |
@@ -581,6 +585,8 @@ the only thing that may move **both** `power` and `scaling`.
 |---|---|---|---|
 | `tag_name` | The tag's name. | Text | `"Fine Balance"` |
 | `description` | Tooltip text explaining the tag. | Textarea | |
+| `rarity` | Which loot tier this tag rolls at. A rolled item gets one tag-or-rider per tier from Rare up to its own rarity (a Legendary gets a Rare, an Epic and a Legendary affix). | Enum dropdown (Enums.Rarity) | `Rare (2)` |
+| `weapon_only` | When on, loot generation only rolls this tag onto weapons. Use it for tags that only touch `power`/`scaling`. | Checkbox | `true` |
 | `power_delta` | Added to the weapon's `power` (flat damage). | Float | `2.0` |
 | `scaling_delta` | Added to the weapon's `scaling` (how much the scaling stat counts). | Float | `0.5` |
 | `stat_modifiers` | Flat stat bonuses added on top of the item's own. | Stat-dict editor | `LUCK +5` |
@@ -600,6 +606,7 @@ Every rider has these base fields:
 | `rider_name` | The rider's name, used in messages such as "Gained rider: …" on ascension. | Text | `"Serrated"` |
 | `description` | Tooltip text explaining the rider. | Textarea | |
 | `rarity` | Which rarity's loot pool this rider is drawn from. Pool metadata only — once on an item, a rider always applies. Never Common; Rare is the usual floor. | Enum dropdown (Enums.Rarity) | `Rare (2)` |
+| `weapon_only` | When on, loot generation only rolls this rider onto weapons — for riders that act on the item's own attacks and would sit inert on armor or a ring. | Checkbox | `true` |
 
 #### StackBonusRider
 
@@ -1027,6 +1034,38 @@ Defines the inventory and pricing of a shop encounter.
 | `stock` | The items for sale. Any `EquipmentData` (weapon, armor, ring, consumable). | Array of `EquipmentData` refs | |
 | `buy_price_multiplier` | Multiplier applied to each item's `price` when the player buys. `1.0` = full price. | Float | `1.0` |
 | `sell_price_multiplier` | Fraction of `price` the player receives when selling. | Float | `0.5` |
+| `stock_pool` | Optional [LootPoolData](#lootpooldata) rolled on **every visit** for extra stock on top of `stock`. Rolled items carry rarity and affixes, and "random tome" rows pick tomes by spell rarity. Only the pool's items are used, not its XP or gold. Turn on the pool's `unique_items` so stock doesn't repeat. | Resource picker (`LootPoolData`) | `shop_pete_rolled.tres` |
+
+---
+
+### LootPoolData
+
+A reusable reward table. Events point at one from their rewards (`"loot_pool": "res://resources/loot_pools/act1_low.tres"`).
+When the event completes the pool rolls XP, gold and a number of items. Each item draws a base from
+`entries` by weight and a rarity from `rarity_weights`, then gets one tag-or-rider per tier from Rare
+up to that rarity. Armor authored as `_common` / `_rare` / `_epic` / `_legendary` variants is swapped
+for the rolled tier's variant. Consumables and tomes never roll rarity. Items appear on the spoils
+screen: the player claims what fits in the bag and anything left behind is lost.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `display_name` | Editor-facing label for the pool. | Text | `"Act 1 — Low"` |
+| `experience` | XP granted every time the pool is rolled. | Integer | `25` |
+| `gold_min` | Lowest gold roll (inclusive). | Integer | `10` |
+| `gold_max` | Highest gold roll (inclusive). Equal to `gold_min` for a fixed amount. | Integer | `20` |
+| `item_count_min` | Fewest items rolled. `0` lets the pool drop nothing. | Integer | `0` |
+| `item_count_max` | Most items rolled. | Integer | `1` |
+| `entries` | The item table. See [LootEntry](#lootentry). | Array of `LootEntry` (inline) | |
+| `rarity_weights` | Relative odds per rarity (`Enums.Rarity` → weight). Missing tiers have weight 0. The item's own `base_rarity` is a floor. For "random tome" rows the roll picks the spell rarity instead. | Dictionary (int → int) | `{0: 80, 1: 15, 2: 5}` |
+| `unique_items` | When on, one roll never yields the same base twice (it rerolls a few times, then gives up). Use it for shop stock. | Checkbox | `true` |
+
+#### LootEntry
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `kind` | `ITEM` (0) drops `item`. `RANDOM_TOME` (1) ignores `item`: the pool's rarity roll picks a tome whose spell has that rarity, from every tome in `resources/tomes/`. If no tome exists at that tier it steps down, then up. | Enum dropdown (LootEntry.Kind) | `RANDOM_TOME (1)` |
+| `item` | The base item (`EquipmentData`, `WeaponData`, `ConsumableData` or `TomeData`) this row drops. Unused for `RANDOM_TOME` rows. For tiered armor, point at the `_common` variant. | Resource picker | `chain_coif_common.tres` |
+| `weight` | Relative chance of this row being picked — `3` is 3× as likely as `1`. | Integer | `2` |
 
 ---
 
@@ -1133,6 +1172,7 @@ A castable spell. Spells are learned from tomes and prepared into active slots. 
 |---|---|---|---|
 | `mana_cost` | Mana consumed on cast. | Float | `5.0` |
 | `power` | The spell's flat damage number — the `power` variable in its effects. Spells have no stat scaling, so this *is* the damage. | Float | `12.0` |
+| `rarity` | The spell's rarity tier. A tome teaching this spell takes this as its own rarity, so it decides which tier a "random tome" loot roll draws the tome from and how the tome is colored in the bag, shop and spoils screen. What rarity does to cost and efficiency is not designed yet. | Enum dropdown (Enums.Rarity) | `Rare (2)` |
 
 ---
 
@@ -1162,7 +1202,7 @@ inherited equipment fields (`slot`, `stat_modifiers`, `attacks`, …) are unused
 | `item_name` | Display name. | Text | `"Tome of Magic Missile"` |
 | `description` | Tooltip text. | Textarea | |
 | `price` | Sell price. | Integer | `30` |
-| `spell` | The spell this tome teaches when read. | Resource picker (`SpellData`) | `magic_missile.tres` |
+| `spell` | The spell this tome teaches when read. The tome's rarity comes from the spell's `rarity` (its own `base_rarity` is ignored unless `spell` is empty). | Resource picker (`SpellData`) | `magic_missile.tres` |
 
 ---
 

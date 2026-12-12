@@ -40,9 +40,12 @@ flowchart TD
     FEP -->|scans| DFD["DungeonFloorData<br/>resources/dungeon_floors/"]
     Event -->|spawns / frees| Enemy
     Game -->|write / clear| SM
+    Game -->|"roll_pool(pool, rng)"| LG["LootGenerator<br/>(runtime helper)"]
+    LG -->|reads| LPD["LootPoolData<br/>resources/loot_pools/"]
+    LG -->|"affixes by rarity"| RP["RiderPool + TagData<br/>resources/riders/, tags/"]
     SM -->|save / load| RSD
 
-    GUI -. "attack_requested<br/>node_selected<br/>continue_requested<br/>..." .-> Game
+    GUI -. "attack_requested<br/>node_selected<br/>continue_requested<br/>reward_*_requested<br/>..." .-> Game
     Player -. "turn_ended / damaged<br/>died / leveled_up<br/>temp_hp_changed / armor_worn<br/>status_resisted / ..." .-> Game
     Event -. event_complete .-> Game
     Enemy -. "damaged / died / death_finished<br/>turn_ended / attack / armor_changed<br/>armor_worn / dodged / interrupted" .-> Game
@@ -114,6 +117,7 @@ classDiagram
         +get_heal_amount(target)
     }
     class ShopEvent {
+        +Array~ItemInstance~ _stock
         +signal shop_requested
         +signal stock_changed
     }
@@ -196,7 +200,7 @@ classDiagram
 
 ## 3. Turn & signal flow
 
-Three flows that cover the combat loop end-to-end. See [[detailed/game-flow.md]] and [[detailed/enemy-system.md]]. The **player turn** is **multi-action**: three independently-gated action slots (`Player.ActionSlot` — `MAINHAND` = WEAPON slot, `OFFHAND` = OFFHAND slot, `POWER` = every power granted by blessings and `PowerRider`s). Each action marks its slot used and emits `action_resolved(action_slot)` — it does **not** end the turn. Powers have no weapon scene: `_do_power` emits `power_hit` immediately and `Game._on_player_power_hit` resolves it like a cast (flat `power_context_for`), also emitting `player_power_used` on the bus. The mainhand action is still gated by the weapon's animation (its `attack_hit`/`cast_hit` waits for the sprite); offhand actions resolve immediately (v1, non-animating). The turn ends only when the player presses **End Turn** (`end_turn_requested` → `Player.end_turn()` → `turn_ended`), which is also where statuses tick. The **enemy turn** runs one enemy at a time from a queue `CombatEvent` maintains. **Event completion** is the single exit point — `Game._on_event_complete` applies rewards and frees the event.
+Three flows that cover the combat loop end-to-end. See [[detailed/game-flow.md]] and [[detailed/enemy-system.md]]. The **player turn** is **multi-action**: three independently-gated action slots (`Player.ActionSlot` — `MAINHAND` = WEAPON slot, `OFFHAND` = OFFHAND slot, `POWER` = every power granted by blessings and `PowerRider`s). Each action marks its slot used and emits `action_resolved(action_slot)` — it does **not** end the turn. Powers have no weapon scene: `_do_power` emits `power_hit` immediately and `Game._on_player_power_hit` resolves it like a cast (flat `power_context_for`), also emitting `player_power_used` on the bus. The mainhand action is still gated by the weapon's animation (its `attack_hit`/`cast_hit` waits for the sprite); offhand actions resolve immediately (v1, non-animating). The turn ends only when the player presses **End Turn** (`end_turn_requested` → `Player.end_turn()` → `turn_ended`), which is also where statuses tick. The **enemy turn** runs one enemy at a time from a queue `CombatEvent` maintains. **Event completion** is the single exit point — `Game._on_event_complete` resolves and grants rewards, frees the event, and (when items rolled) holds on the `RewardPanel` spoils screen before `_continue_after_rewards()` saves and moves on.
 
 `game.gd` also emits a **lifecycle signal bus** at each transition — `player_turn_started/ended`, `enemy_turn_started/ended`, `event_started/completed`, `combat_wave_started/completed`, `player_attack_hit`, `enemy_attack_hit`, `player_damaged/healed`, `enemy_damaged/died`, `consumable_used`, `player_power_used`, `player_dodged`. Every bus signal takes a single `payload: Dictionary` (keys such as `enemy`, `amount`, `attack`, `targets`, `event`; the table is above the declarations in `game.gd`), so any handler fits any signal. These are omitted from the flow below to keep it readable; they fire in parallel with the sequence shown. Statuses, blessings, and equipment procs will subscribe to them in later phases.
 
@@ -268,9 +272,16 @@ sequenceDiagram
     Event->>Enemy: await death_finished (all dying enemies)
     Event->>Event: _advance_phase (all enemies dead)
     Event-->>Game: event_complete
-    Game->>Game: _apply_rewards(event.rewards)
+    Game->>Game: _resolve_rewards(event.rewards) (rolls loot_pool via LootGenerator)
+    Game->>Player: _grant_rewards (XP / gold / blessings)
     Game->>Event: _on_exit / queue_free
-    Game->>Game: SaveManager.write(self)
+    opt rolled items
+        Game->>GUI: show_rewards(xp, gold, loot, bag)
+        GUI-->>Game: reward_claim / take_all / discard_requested
+        Game->>Player: inventory.add_instance_to_bag / discard_bag_at
+        GUI-->>Game: reward_continue_requested (unclaimed lost)
+    end
+    Game->>Game: _continue_after_rewards → SaveManager.write(self)
     end
 ```
 
@@ -482,6 +493,7 @@ classDiagram
     }
     class TomeData {
         +SpellData spell
+        +item_rarity() Rarity
     }
     class ActionData {
         <<Resource>>
@@ -515,6 +527,7 @@ classDiagram
     class SpellData {
         +float mana_cost
         +float power
+        +Rarity rarity
     }
     class PowerData {
         +float power
@@ -619,6 +632,22 @@ classDiagram
         +Array~EquipmentData~ stock
         +float buy_price_multiplier
         +float sell_price_multiplier
+        +LootPoolData stock_pool
+    }
+    class LootPoolData {
+        <<Resource>>
+        +int experience
+        +int gold_min / gold_max
+        +int item_count_min / item_count_max
+        +Array~LootEntry~ entries
+        +Dictionary rarity_weights
+        +bool unique_items
+    }
+    class LootEntry {
+        <<Resource>>
+        +Kind kind (ITEM / RANDOM_TOME)
+        +EquipmentData item
+        +int weight
     }
     class Equipment {
         <<Node2D>>
@@ -711,6 +740,10 @@ classDiagram
     BackgroundData o-- BlessingData : passive
     PatronSaintData o-- BlessingData : tiers
     ShopData o-- EquipmentData : stock
+    ShopData o-- LootPoolData : stock_pool (rolled per visit)
+    LootPoolData *-- LootEntry : entries
+    LootEntry o-- EquipmentData : item
+    TomeData ..> SpellData : item_rarity() = spell.rarity
     WeaponData o-- AttackChain : attacks
     AttackChain o-- AttackData : one tier per rarity
     ItemInstance ..> AttackChain : effective_attack (attack_tiers)

@@ -17,8 +17,33 @@ Open questions:
 
 ## Shipped
 - 2026-12-07: `loot` metadata on `resources/events/combat/hulking_skele.json` (first consumer-to-be). See [[daily/2026-12-07]].
+- 2026-12-12: the system. See [[design.md]] (Event loot comes from LootPoolData and a spoils screen) and [[daily/2026-12-12]].
+  - **Data and rolling:** `LootPoolData` + `LootEntry` resources, and `LootGenerator`, which handles the rarity roll, the armor tier-variant swap, and the Rare→Legendary affix ladder over tags and riders. `TagData` gains `rarity` + `weapon_only`, and `RiderData` gains `weapon_only`.
+  - **Game flow:** the `game.gd` rewards split is `_resolve_rewards` / `_grant_rewards` / `_continue_after_rewards`.
+  - **Spoils screen:** the `RewardPanel` has icon buttons, hover detail, claim, take-all, drop-from-bag, and loses unclaimed items on Continue.
+  - **Content:** four Act 1 pools (`resources/loot_pools/act1_low|mid|high|boss.tres`). Every combat and boss event moved off fixed XP/gold onto a pool, and the `loot` placeholder was removed.
+  - **Answers to the open questions:**
+    - Delivery is a spoils screen, and blessings stay authored.
+    - Pools are one optional `loot_pool` key in any rewards dict, with fixed values added on top.
+    - LCK is plumbed into `roll_rarity(rng, _luck)` but unused.
+
+- 2026-12-12 (later): spell rarity and shops.
+  - `SpellData.rarity`, with tomes deriving their rarity from their spell.
+  - `LootEntry.kind = RANDOM_TOME`: the rarity roll picks the tome tier, with a fallback to the nearest tier.
+  - `LootPoolData.unique_items`.
+  - `ShopData.stock_pool`, rolled per visit. Shops now deal in `ItemInstance`s with rarity-colored rows and detail.
+  - Content: random-tome rows in the mid, high and boss pools, and the `shop_pete_rolled` pool on Pete's Wares.
+  - See [[design.md]] (Spell rarity lives on SpellData).
 
 ## Remaining
-- Design and build the pool resource, the roll, and delivery
-- Read `loot` in `CombatEvent._on_setup` / `game._apply_rewards`
-- Author pools for Act 1 low/mid/high
+- What spell rarity does to mana cost and efficiency, which waits on the spell brainstorm. Author `rarity` on the existing spells once that's decided.
+- More tomes. Only Tome of Mending exists, so random-tome rolls always give it.
+- Rarity-aware shop pricing, so rolled Rare and higher items cost more.
+- Decide whether rolled shop stock should persist per shop node or across save/load.
+- Playtest and tune the pool odds, gold ranges and item counts.
+- **Non-weapon affix content.** Only Radiant can roll onto armor or rings, so most rolled armor and rings carry one affix or none.
+- Decide whether `AFFIX_FLOOR` should drop to Uncommon (Whetted is the only Uncommon rider and never rolls today).
+- Wire the LCK loot-quality math ([[ideas/luck-crit-loot-quality]]).
+- **Content-editor picker.** `loot_pool` is a plain text field on the combat form. Skill-check and dialogue forms don't expose it yet, though the game reads it there.
+- Act/tier gating of which events a floor can pick, still open from the notes above.
+- Icons. Only the battle axe has an `icon.png`; everything else falls back to its sprite frame, paper doll, or name.

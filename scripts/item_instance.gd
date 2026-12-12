@@ -49,7 +49,7 @@ func _init(base_data: EquipmentData = null) -> void:
 static func wrap(base_data: EquipmentData) -> ItemInstance:
 	var inst := ItemInstance.new(base_data)
 	if base_data != null:
-		inst.rarity = base_data.base_rarity
+		inst.rarity = base_data.item_rarity()
 		inst.tags = base_data.default_tags.duplicate()
 		inst.riders = base_data.default_riders.duplicate()
 	return inst

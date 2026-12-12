@@ -9,3 +9,5 @@ description = "Immaculately weighted. The weapon answers to skill — every poin
 power_delta = 0.0
 scaling_delta = 0.5
 stat_modifiers = {}
+rarity = 2
+weapon_only = true

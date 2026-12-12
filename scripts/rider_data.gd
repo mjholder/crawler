@@ -23,3 +23,7 @@ extends Resource
 ## pool matching the item's rolled rarity (RiderPool). Not a runtime activation gate. Riders never
 ## belong to the COMMON pool; RARE is the conventional floor.
 @export var rarity: Enums.Rarity = Enums.Rarity.RARE
+
+## When true, loot generation only rolls this rider onto WeaponData bases (e.g. riders that modify
+## the item's own attacks would sit inert on armor or a ring).
+@export var weapon_only: bool = false

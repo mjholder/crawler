@@ -32,6 +32,8 @@ const RESOURCE_SCRIPTS: Array[String] = [
 	"res://scripts/enemy_move_data.gd",
 	"res://scripts/enemy_pattern_data.gd",
 	"res://scripts/shop_data.gd",
+	"res://scripts/loot_entry.gd",
+	"res://scripts/loot_pool_data.gd",
 	"res://scripts/player_class_data.gd",
 	"res://scripts/proc_def.gd",
 	"res://scripts/tag_data.gd",
@@ -81,6 +83,7 @@ const ENUM_SCRIPTS: Array[String] = [
 	"res://scripts/consumable_data.gd",
 	"res://scripts/status_data.gd",
 	"res://scripts/power_buff_effect.gd",
+	"res://scripts/loot_entry.gd",
 ]
 
 

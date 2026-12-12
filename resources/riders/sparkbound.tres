@@ -9,3 +9,4 @@ rider_name = "Sparkbound"
 description = "A restless charge lives in the metal. It answers your hand with a spark you never had to prepare."
 rarity = 2
 spell = ExtResource("2_spell")
+weapon_only = true

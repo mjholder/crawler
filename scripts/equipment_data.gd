@@ -3,6 +3,9 @@ extends Resource
 
 @export var item_name: String = ""
 @export var description: String = ""
+## Inventory / reward-screen icon. Optional — UIs fall back to the first idle frame of
+## sprite_frames, then paper_doll_front.
+@export var icon: Texture2D
 @export var sprite_frames: SpriteFrames
 @export var paper_doll_front: Texture2D
 @export var paper_doll_back: Texture2D
@@ -38,3 +41,9 @@ extends Resource
 @export var bonus_prep_slots: int = 0
 @export var bonus_mana_regen: float = 0.0
 @export var affinity_tags: Array[StringName] = []
+
+
+## The rarity a fresh instance of this item starts at. Equipment uses base_rarity; TomeData
+## overrides this to report its spell's rarity.
+func item_rarity() -> Enums.Rarity:
+	return base_rarity

@@ -6,7 +6,6 @@ kanban-plugin: board
 
 ## Backlog
 
-- [ ] Event Loot Pools — Act × Tier Reward Tables — Weighted loot-pool resources keyed by act and difficulty tier, so events get random but controlled rewards. Events already carry `loot` metadata as a placeholder. [[ideas/event-loot-pools]]
 - [ ] Player Class Roster — 10-class stat-coverage matrix — A 10-class roster giving every stat a build-focus anchor, to unblock content generation and give the balance pass a finite target. [[ideas/player-class-roster]]
 - [ ] Elemental Caster Kits — a Comparable Matrix — Mirror the Pyromancer kit skeleton (weapon + signature status + utility spell + class) across elements so they balance like-for-like. [[ideas/elemental-caster-kits]]
 - [ ] Dungeon types and naming — Lore-weighted dungeon taxonomy (catacombs, ossuary, undercroft, vault, plague pit, charnel ground) where shrine count tracks burial piety. [[ideas/dungeon-types-and-naming]]
@@ -26,6 +25,7 @@ kanban-plugin: board
 
 ## In Review
 
+- [ ] Event Loot Pools — Act × Tier Reward Tables — `LootPoolData` + `LootGenerator` + spoils screen shipped; combat/boss events on Act 1 pools; spell rarity drives random-tome loot + rolled shop stock. Remaining: playtest/tuning, non-weapon affix content, spell rarity curve + more tomes, rarity pricing, LCK math, editor pool picker. [[ideas/event-loot-pools]]
 - [ ] Power Action Slot — A third per-round action slot (mainhand + offhand + power) filled by blessing / saint-tier powers and rare+ PowerRiders; foundation shipped 2026-12-06, awaiting playtest + content. [[ideas/power-action-slot]]
 - [ ] Content editor — inline sub-resource creation — Shipped as part of the creation wizard (2026-10-09): `+ new` on any picker opens a nested wizard with breadcrumb and wires the result in; awaiting in-browser verification. [[ideas/content-editor-inline-subresource-creation]]
 

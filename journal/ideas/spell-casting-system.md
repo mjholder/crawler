@@ -25,6 +25,7 @@ A new **OFFHAND slot** is added to `Enums.Slot`. It can hold a shield, a casting
 - **Loot tags (partial):** `affinity_tags: Array[StringName]` field exists on `EquipmentData`.
 
 ## Remaining
+- **Spell rarity curve.** `SpellData.rarity` exists (2026-12-12; tomes, loot and shops read it) but is metadata only. Decide how rarity scales mana cost and efficiency, then author it on existing spells. See [[ideas/event-loot-pools]].
 - Class-affinity **dual-pool drops** — the `affinity_tags` field exists but the primary/secondary (~70/30) drop selection logic is not wired.
 - Spell **prep-UI polish** — the `InventoryPanel` prep UI still auto-fills the first unprepared spell; needs a scrollable learned-spells picker.
 - Real authored offhand content (shield → Brace, foci) and any remaining spell-animation polish.
