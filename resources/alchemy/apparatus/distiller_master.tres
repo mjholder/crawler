@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ApparatusData" format=3]
+
+[ext_resource type="Script" path="res://scripts/apparatus_data.gd" id="1_app"]
+
+[resource]
+script = ExtResource("1_app")
+item_name = "Master Distiller"
+description = "Scales how many uses a brew has. Without one, brews get half the uses. Quality x2.0."
+price = 400
+kind = 1
+quality = 2.0

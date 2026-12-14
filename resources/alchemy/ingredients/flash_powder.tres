@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="IngredientData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ingredient_data.gd" id="1_ing"]
+
+[resource]
+script = ExtResource("1_ing")
+item_name = "Flash Powder"
+description = "Catalyst. Turns a poison into a splash throwable that hits all enemies. Placeholder price."
+price = 5
+splash_catalyst = true

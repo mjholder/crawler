@@ -46,12 +46,14 @@ func on_leave() -> void:
 	_advance_phase()
 
 
+## Prices use the item's value (ItemInstance.sell_price): a brewed potion's own price, and an
+## ingredient stack's price × count, so a stack sold and bought back costs the same per unit.
 func get_buy_price(item: ItemInstance) -> int:
-	return roundi(item.base.price * _buy_mult)
+	return roundi(item.sell_price() * _buy_mult)
 
 
 func get_sell_price(item: ItemInstance) -> int:
-	return roundi(item.base.price * _sell_mult)
+	return roundi(item.sell_price() * _sell_mult)
 
 
 # --- Enter / Exit ---

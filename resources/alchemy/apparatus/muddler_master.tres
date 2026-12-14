@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ApparatusData" format=3]
+
+[ext_resource type="Script" path="res://scripts/apparatus_data.gd" id="1_app"]
+
+[resource]
+script = ExtResource("1_app")
+item_name = "Master Muddler"
+description = "Scales the quality of what you brew. Required to brew. Quality x2.0."
+price = 400
+kind = 0
+quality = 2.0

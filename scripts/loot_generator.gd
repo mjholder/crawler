@@ -123,10 +123,11 @@ func pick_tome(rarity: Enums.Rarity, rng: RandomNumberGenerator) -> TomeData:
 
 
 ## Builds one ItemInstance from `base` at the rolled rarity (never below base.base_rarity), then
-## climbs the affix ladder. Consumables and tomes don't roll quality — they keep their base rarity.
+## climbs the affix ladder. Consumables, tomes and alchemy items (ingredients, apparatus) don't roll
+## quality — they keep their base rarity. Apparatus quality comes from its authored tier instead.
 ## Bases authored as per-rarity variants are swapped for the rolled tier's variant first.
 func make_item(base: EquipmentData, rolled: Enums.Rarity, rng: RandomNumberGenerator) -> ItemInstance:
-	if base is ConsumableData or base is TomeData:
+	if base is ConsumableData or base is TomeData or base is IngredientData or base is ApparatusData:
 		return ItemInstance.wrap(base)
 	base = _variant_for(base, rolled)
 	var inst := ItemInstance.wrap(base)

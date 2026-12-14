@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="IngredientData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ingredient_data.gd" id="1_ing"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/might.tres" id="2_might"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/vitality.tres" id="3_vitality"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/healing.tres" id="4_healing"]
+
+[resource]
+script = ExtResource("1_ing")
+item_name = "[Test] Sunleaf"
+description = "PLACEHOLDER test ingredient: Might, Vitality, Healing."
+price = 10
+alchemy_effects = [ExtResource("2_might"), ExtResource("3_vitality"), ExtResource("4_healing")]

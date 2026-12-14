@@ -38,8 +38,17 @@ static func resolve(effects: Array, source: Node, target: Node, crit_mult: float
 	return hit
 
 
+## Public face of the outcome gate, for callers that apply effects after the hit (weapon coats).
+static func is_hp_gated(effect: Effect) -> bool:
+	return _is_hp_gated(effect)
+
+
 static func _is_hp_gated(effect: Effect) -> bool:
-	return effect is StatusEffect and (effect as StatusEffect).requires_hp_loss
+	# Alchemy coats arrive wrapped in a QualityEffect; gate on the wrapped effect.
+	var inner := effect
+	if inner is QualityEffect:
+		inner = (inner as QualityEffect).inner
+	return inner is StatusEffect and (inner as StatusEffect).requires_hp_loss
 
 
 static func _health_of(target: Node) -> float:

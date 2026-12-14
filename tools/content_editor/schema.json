@@ -42,6 +42,46 @@
 			],
 			"script": "res://scripts/action_data.gd"
 		},
+		"AlchemyEffectData": {
+			"extends": "",
+			"properties": [
+				{
+					"name": "display_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"enum_values": {
+						"Negative": 1,
+						"Positive": 0
+					},
+					"name": "polarity",
+					"type": "enum"
+				},
+				{
+					"name": "base_quality",
+					"type": "float"
+				},
+				{
+					"name": "base_uses",
+					"type": "int"
+				},
+				{
+					"element_type": "",
+					"name": "effects",
+					"type": "Array"
+				}
+			],
+			"script": "res://scripts/alchemy_effect_data.gd"
+		},
 		"AoeAttackProcRider": {
 			"extends": "RiderData",
 			"properties": [
@@ -75,6 +115,161 @@
 				}
 			],
 			"script": "res://scripts/aoe_attack_proc_rider.gd"
+		},
+		"ApparatusData": {
+			"extends": "EquipmentData",
+			"properties": [
+				{
+					"enum_values": {
+						"Distiller": 1,
+						"Muddler": 0
+					},
+					"name": "kind",
+					"type": "enum"
+				},
+				{
+					"name": "quality",
+					"type": "float"
+				},
+				{
+					"name": "item_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "sprite_frames",
+					"resource_type": "SpriteFrames",
+					"type": "Resource"
+				},
+				{
+					"name": "paper_doll_front",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "paper_doll_back",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "equip_sfx",
+					"resource_type": "AudioStream",
+					"type": "Resource"
+				},
+				{
+					"name": "unequip_sfx",
+					"resource_type": "AudioStream",
+					"type": "Resource"
+				},
+				{
+					"key_type": "Enums.Stat",
+					"name": "stat_modifiers",
+					"type": "Dictionary",
+					"value_type": "float"
+				},
+				{
+					"name": "scene",
+					"resource_type": "PackedScene",
+					"type": "Resource"
+				},
+				{
+					"enum_values": {
+						"Feet": 2,
+						"Hands": 1,
+						"Head": 5,
+						"Legs": 3,
+						"Offhand": 6,
+						"Torso": 4,
+						"Weapon": 0
+					},
+					"name": "slot",
+					"type": "enum"
+				},
+				{
+					"name": "is_ring",
+					"type": "bool"
+				},
+				{
+					"name": "price",
+					"type": "int"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "base_rarity",
+					"type": "enum"
+				},
+				{
+					"element_type": "TagData",
+					"name": "default_tags",
+					"type": "Array"
+				},
+				{
+					"element_type": "RiderData",
+					"name": "default_riders",
+					"type": "Array"
+				},
+				{
+					"element_type": "AttackChain",
+					"name": "attacks",
+					"type": "Array"
+				},
+				{
+					"name": "grants_casting",
+					"type": "bool"
+				},
+				{
+					"element_type": "Effect",
+					"name": "on_equip_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "Effect",
+					"name": "on_unequip_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "ProcDef",
+					"name": "proc_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "ConditionalModifier",
+					"name": "conditional_modifiers",
+					"type": "Array"
+				},
+				{
+					"name": "spell_cost_multiplier",
+					"type": "float"
+				},
+				{
+					"name": "bonus_prep_slots",
+					"type": "int"
+				},
+				{
+					"name": "bonus_mana_regen",
+					"type": "float"
+				},
+				{
+					"element_type": "",
+					"name": "affinity_tags",
+					"type": "Array"
+				}
+			],
+			"script": "res://scripts/apparatus_data.gd"
 		},
 		"ArmorReflectRider": {
 			"extends": "RiderData",
@@ -219,6 +414,11 @@
 				{
 					"name": "starting_gold",
 					"type": "int"
+				},
+				{
+					"element_type": "EquipmentData",
+					"name": "starting_items",
+					"type": "Array"
 				},
 				{
 					"name": "gold_reward_multiplier",
@@ -414,6 +614,39 @@
 			],
 			"script": "res://scripts/chain_damage_effect.gd"
 		},
+		"CoatHitsRider": {
+			"extends": "RiderData",
+			"properties": [
+				{
+					"name": "bonus_hits",
+					"type": "int"
+				},
+				{
+					"name": "rider_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "rarity",
+					"type": "enum"
+				},
+				{
+					"name": "weapon_only",
+					"type": "bool"
+				}
+			],
+			"script": "res://scripts/coat_hits_rider.gd"
+		},
 		"CombatEventData": {
 			"extends": "",
 			"properties": [
@@ -459,15 +692,16 @@
 			"properties": [
 				{
 					"enum_values": {
-						"All Enemies": 1,
-						"Self": 0
+						"Coat": 1,
+						"Drink": 0,
+						"Splash": 2
 					},
-					"name": "target_mode",
+					"name": "delivery",
 					"type": "enum"
 				},
 				{
-					"element_type": "Effect",
-					"name": "effects",
+					"element_type": "AlchemyEffectData",
+					"name": "alchemy_effects",
 					"type": "Array"
 				},
 				{
@@ -1143,6 +1377,162 @@
 				}
 			],
 			"script": "res://scripts/heal_effect.gd"
+		},
+		"IngredientData": {
+			"extends": "EquipmentData",
+			"properties": [
+				{
+					"element_type": "AlchemyEffectData",
+					"name": "alchemy_effects",
+					"type": "Array"
+				},
+				{
+					"name": "splash_catalyst",
+					"type": "bool"
+				},
+				{
+					"name": "max_stack",
+					"type": "int"
+				},
+				{
+					"name": "item_name",
+					"type": "String"
+				},
+				{
+					"name": "description",
+					"type": "String"
+				},
+				{
+					"name": "icon",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "sprite_frames",
+					"resource_type": "SpriteFrames",
+					"type": "Resource"
+				},
+				{
+					"name": "paper_doll_front",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "paper_doll_back",
+					"resource_type": "Texture2D",
+					"type": "Resource"
+				},
+				{
+					"name": "equip_sfx",
+					"resource_type": "AudioStream",
+					"type": "Resource"
+				},
+				{
+					"name": "unequip_sfx",
+					"resource_type": "AudioStream",
+					"type": "Resource"
+				},
+				{
+					"key_type": "Enums.Stat",
+					"name": "stat_modifiers",
+					"type": "Dictionary",
+					"value_type": "float"
+				},
+				{
+					"name": "scene",
+					"resource_type": "PackedScene",
+					"type": "Resource"
+				},
+				{
+					"enum_values": {
+						"Feet": 2,
+						"Hands": 1,
+						"Head": 5,
+						"Legs": 3,
+						"Offhand": 6,
+						"Torso": 4,
+						"Weapon": 0
+					},
+					"name": "slot",
+					"type": "enum"
+				},
+				{
+					"name": "is_ring",
+					"type": "bool"
+				},
+				{
+					"name": "price",
+					"type": "int"
+				},
+				{
+					"enum_values": {
+						"Common": 0,
+						"Epic": 3,
+						"Legendary": 4,
+						"Rare": 2,
+						"Uncommon": 1
+					},
+					"name": "base_rarity",
+					"type": "enum"
+				},
+				{
+					"element_type": "TagData",
+					"name": "default_tags",
+					"type": "Array"
+				},
+				{
+					"element_type": "RiderData",
+					"name": "default_riders",
+					"type": "Array"
+				},
+				{
+					"element_type": "AttackChain",
+					"name": "attacks",
+					"type": "Array"
+				},
+				{
+					"name": "grants_casting",
+					"type": "bool"
+				},
+				{
+					"element_type": "Effect",
+					"name": "on_equip_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "Effect",
+					"name": "on_unequip_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "ProcDef",
+					"name": "proc_effects",
+					"type": "Array"
+				},
+				{
+					"element_type": "ConditionalModifier",
+					"name": "conditional_modifiers",
+					"type": "Array"
+				},
+				{
+					"name": "spell_cost_multiplier",
+					"type": "float"
+				},
+				{
+					"name": "bonus_prep_slots",
+					"type": "int"
+				},
+				{
+					"name": "bonus_mana_regen",
+					"type": "float"
+				},
+				{
+					"element_type": "",
+					"name": "affinity_tags",
+					"type": "Array"
+				}
+			],
+			"script": "res://scripts/ingredient_data.gd"
 		},
 		"InnateSpellRider": {
 			"extends": "RiderData",
@@ -2018,6 +2408,11 @@
 					"type": "Resource"
 				},
 				{
+					"name": "on_hit_self_effect",
+					"resource_type": "Resource",
+					"type": "Resource"
+				},
+				{
 					"name": "on_dodge_effect",
 					"resource_type": "Resource",
 					"type": "Resource"
@@ -2045,6 +2440,10 @@
 				},
 				{
 					"name": "requires_hp_loss",
+					"type": "bool"
+				},
+				{
+					"name": "stacks_from_quality",
 					"type": "bool"
 				}
 			],
@@ -2407,11 +2806,6 @@
 					"type": "enum"
 				},
 				{
-				{
-					"name": "on_hit_self_effect",
-					"resource_type": "Resource",
-					"type": "Resource"
-				},
 					"enum_values": {
 						"Either": 2,
 						"Mainhand Only": 0,
@@ -2603,9 +2997,18 @@
 			"SELF": 2,
 			"SINGLE_ENEMY": 0
 		},
-		"ConsumableData.TargetMode": {
-			"ALL_ENEMIES": 1,
-			"SELF": 0
+		"AlchemyEffectData.Polarity": {
+			"NEGATIVE": 1,
+			"POSITIVE": 0
+		},
+		"ApparatusData.Kind": {
+			"DISTILLER": 1,
+			"MUDDLER": 0
+		},
+		"ConsumableData.Delivery": {
+			"COAT": 1,
+			"DRINK": 0,
+			"SPLASH": 2
 		},
 		"EnemyMoveData.Condition": {
 			"ALLY_ALIVE": 1,

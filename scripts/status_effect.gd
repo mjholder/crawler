@@ -15,6 +15,10 @@ extends Effect
 ## subscriptions) ignore it.
 @export var requires_hp_loss: bool = false
 
+## Alchemy: when true, the granted stacks come from the brewed `quality` in the context (set by
+## QualityEffect), floored at 1, instead of `stacks`. Falls back to `stacks` when no quality is present.
+@export var stacks_from_quality: bool = false
+
 
 func apply(source: Node, target: Node, crit_mult: float = 1.0, _context: Dictionary = {}) -> void:
 	if target == null or status_data == null or not target.has_method("apply_status"):
@@ -30,4 +34,7 @@ func apply(source: Node, target: Node, crit_mult: float = 1.0, _context: Diction
 	var potency := int(_context.get("potency_bonus", 0))
 	# A crit doubles applied stacks. apply_status ignores the count for non-STACK policies,
 	# so duration/control statuses get no free duration — exactly the strict-stacking rule.
-	target.apply_status(status_data, source, int((stacks + bonus) * crit_mult), potency)
+	var base_stacks := stacks
+	if stacks_from_quality and _context.has("quality"):
+		base_stacks = maxi(1, int(_context["quality"]))
+	target.apply_status(status_data, source, int((base_stacks + bonus) * crit_mult), potency)

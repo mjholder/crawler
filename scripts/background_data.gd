@@ -16,6 +16,9 @@ extends Resource
 ## Gold the character starts the run with.
 @export var starting_gold: int = 0
 
+## Items added to the bag at run start (e.g. a Basic Muddler and a few ingredients).
+@export var starting_items: Array[EquipmentData] = []
+
 ## Multiplier applied to gold rewarded by events. Read by game.gd._resolve_rewards.
 @export var gold_reward_multiplier: float = 1.0
 
