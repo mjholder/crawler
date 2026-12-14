@@ -22,7 +22,7 @@ signal belt_size_changed(new_size: int)
 # which wraps a default instance; moving an equipped item to the bag keeps its existing instance.
 var _equipped: Dictionary = {}       # Enums.Slot -> ItemInstance
 var _rings: Array = []               # Array of ItemInstance or null, length = max_rings
-var _consumable_belt: Array = []     # Array of ConsumableData or null, length = belt_size
+var _consumable_belt: Array = []     # Array of ItemInstance or null, length = belt_size
 var _bag: Array = []                 # Array of ItemInstance
 var _dungeon_locked: bool = false    # true while inside a dungeon; blocks equip/unequip/remove_from_bag
 var _slot_locks: Dictionary = {}    # Enums.Slot -> bool; e.g. OFFHAND locked by a two-handed weapon
@@ -170,15 +170,25 @@ func get_rings() -> Array:
 
 
 # --- Consumable Belt API ---
+# The belt holds ItemInstances (uses remaining, brewed payload, custom name). The signal and the
+# base getters (get_consumable_at / get_consumable_belt) still expose bases for back-compat, like
+# get_equipped(); callers needing uses or effects use the *_instance getters.
 
 func equip_consumable(data: ConsumableData) -> bool:
-	if _dungeon_locked:
+	return equip_consumable_instance(ItemInstance.wrap(data))
+
+
+## Equips an existing consumable instance (from the bag) into the first free belt slot, keeping its
+## remaining uses. Re-bags it and returns false when the belt is full, so it is never lost.
+func equip_consumable_instance(inst: ItemInstance) -> bool:
+	if _dungeon_locked or inst == null:
 		return false
 	for i in range(_consumable_belt.size()):
 		if _consumable_belt[i] == null:
-			_consumable_belt[i] = data
-			consumable_belt_changed.emit(i, data, null)
+			_consumable_belt[i] = inst
+			consumable_belt_changed.emit(i, inst.base, null)
 			return true
+	_add_instance_to_bag(inst)
 	return false
 
 
@@ -187,11 +197,11 @@ func equip_consumable_at(index: int, data: ConsumableData) -> void:
 		return
 	if index < 0 or index >= _consumable_belt.size():
 		return
-	var old: ConsumableData = _consumable_belt[index]
+	var old: ItemInstance = _consumable_belt[index]
 	if old != null:
-		add_to_bag(old)
-	_consumable_belt[index] = data
-	consumable_belt_changed.emit(index, data, old)
+		_add_instance_to_bag(old)
+	_consumable_belt[index] = ItemInstance.wrap(data)
+	consumable_belt_changed.emit(index, data, old.base if old != null else null)
 
 
 func unequip_consumable(index: int) -> void:
@@ -199,32 +209,55 @@ func unequip_consumable(index: int) -> void:
 		return
 	if index < 0 or index >= _consumable_belt.size() or _consumable_belt[index] == null:
 		return
-	var old: ConsumableData = _consumable_belt[index]
+	var old: ItemInstance = _consumable_belt[index]
 	_consumable_belt[index] = null
-	add_to_bag(old)
-	consumable_belt_changed.emit(index, null, old)
+	_add_instance_to_bag(old)
+	consumable_belt_changed.emit(index, null, old.base)
 
 
-func consume(index: int) -> ConsumableData:
-	# Bypasses dungeon lock — consuming always works during a dungeon
+## Spends one use of the belt item at `index` (bypasses the dungeon lock — using always works).
+## Marks it used this turn; the slot empties when its last use is spent. Returns the instance
+## (null when the slot is empty).
+func use_consumable(index: int) -> ItemInstance:
 	if index < 0 or index >= _consumable_belt.size():
 		return null
-	var old: ConsumableData = _consumable_belt[index]
-	if old == null:
+	var inst: ItemInstance = _consumable_belt[index]
+	if inst == null:
 		return null
-	_consumable_belt[index] = null
-	consumable_belt_changed.emit(index, null, old)
-	return old
+	inst.uses_remaining -= 1
+	inst.used_this_turn = true
+	if inst.uses_remaining <= 0:
+		_consumable_belt[index] = null
+		consumable_belt_changed.emit(index, null, inst.base)
+	else:
+		consumable_belt_changed.emit(index, inst.base, inst.base)
+	return inst
+
+
+## Clears every belt item's once-per-turn flag (start of each player turn).
+func reset_consumable_turn_flags() -> void:
+	for inst in _consumable_belt:
+		if inst != null:
+			inst.used_this_turn = false
 
 
 func get_consumable_at(index: int) -> ConsumableData:
+	var inst := get_consumable_instance_at(index)
+	return inst.base as ConsumableData if inst != null else null
+
+
+func get_consumable_instance_at(index: int) -> ItemInstance:
 	if index < 0 or index >= _consumable_belt.size():
 		return null
 	return _consumable_belt[index]
 
 
+## Belt bases (null for empty slots), for display back-compat.
 func get_consumable_belt() -> Array:
-	return _consumable_belt.duplicate()
+	var out: Array = []
+	for inst in _consumable_belt:
+		out.append(inst.base if inst != null else null)
+	return out
 
 
 func set_belt_size(n: int) -> void:
@@ -234,20 +267,20 @@ func set_belt_size(n: int) -> void:
 	if n < old_size:
 		for i in range(n, old_size):
 			if _consumable_belt[i] != null:
-				add_to_bag(_consumable_belt[i])
+				_add_instance_to_bag(_consumable_belt[i])
 	_consumable_belt.resize(n)
 	belt_size_changed.emit(n)
 
 
 func place_consumable_on_belt(index: int, data: ConsumableData) -> ConsumableData:
 	# Bypasses dungeon lock — item is in-hand from pickup, not coming from the bag.
-	# Returns the displaced item (or null if slot was empty).
+	# Returns the displaced item's base (or null if slot was empty).
 	if index < 0 or index >= _consumable_belt.size():
 		return data
-	var displaced: ConsumableData = _consumable_belt[index]
-	_consumable_belt[index] = data
-	consumable_belt_changed.emit(index, data, displaced)
-	return displaced
+	var displaced: ItemInstance = _consumable_belt[index]
+	_consumable_belt[index] = ItemInstance.wrap(data)
+	consumable_belt_changed.emit(index, data, displaced.base if displaced != null else null)
+	return displaced.base as ConsumableData if displaced != null else null
 
 
 # --- Bag API ---
@@ -255,19 +288,79 @@ func place_consumable_on_belt(index: int, data: ConsumableData) -> ConsumableDat
 ## Adds a fresh item to the bag from its base data — the loot/purchase/starting-item path. Wraps a
 ## default instance (upgrade_level 0, base rarity/tags), so callers keep passing bases.
 func add_to_bag(data: EquipmentData) -> bool:
-	if data == null or _bag.size() >= max_bag_size:
+	if data == null:
 		return false
-	_bag.append(ItemInstance.wrap(data))
-	bag_changed.emit()
-	return true
+	return _add_instance_to_bag(ItemInstance.wrap(data))
 
 
 ## Adds an EXISTING instance to the bag, preserving its runtime state (smithing/rarity/tags). Used
 ## when an equipped item is displaced or unequipped, so investment isn't reset to a fresh wrap.
 func _add_instance_to_bag(inst: ItemInstance) -> bool:
-	if inst == null or _bag.size() >= max_bag_size:
+	if inst == null:
+		return false
+	if inst.base is IngredientData:
+		return _add_ingredient(inst)
+	if _bag.size() >= max_bag_size:
 		return false
 	_bag.append(inst)
+	bag_changed.emit()
+	return true
+
+
+## Ingredient stacking: tops up existing stacks of the same ingredient to max_stack, then opens new
+## slots. On a partial fit returns false and leaves the remainder in `inst.count`, so a reward or
+## purchase can be retried with what's left.
+func _add_ingredient(inst: ItemInstance) -> bool:
+	var ing := inst.base as IngredientData
+	var cap := maxi(ing.max_stack, 1)
+	var changed := false
+	for existing in _bag:
+		if inst.count <= 0:
+			break
+		if existing.base != ing or existing.count >= cap:
+			continue
+		var moved := mini(cap - existing.count, inst.count)
+		existing.count += moved
+		inst.count -= moved
+		changed = true
+	while inst.count > 0 and _bag.size() < max_bag_size:
+		var moved := mini(cap, inst.count)
+		var stack := ItemInstance.wrap(ing)
+		stack.count = moved
+		_bag.append(stack)
+		inst.count -= moved
+		changed = true
+	if changed:
+		bag_changed.emit()
+	return inst.count <= 0
+
+
+## True when the bag can take all of `inst`: a free slot, or (for an ingredient) enough room on
+## existing stacks of the same ingredient.
+func can_accept(inst: ItemInstance) -> bool:
+	if inst == null:
+		return false
+	if _bag.size() < max_bag_size:
+		return true
+	if not inst.base is IngredientData:
+		return false
+	var cap := maxi((inst.base as IngredientData).max_stack, 1)
+	var room := 0
+	for existing in _bag:
+		if existing.base == inst.base:
+			room += maxi(cap - existing.count, 0)
+	return room >= inst.count
+
+
+## Removes one unit from an ingredient stack in the bag (brewing). Removes the stack at zero.
+## Ignores the dungeon lock. False when `inst` is not in the bag.
+func consume_ingredient_unit(inst: ItemInstance) -> bool:
+	var index := _bag.find(inst)
+	if index == -1:
+		return false
+	inst.count -= 1
+	if inst.count <= 0:
+		_bag.remove_at(index)
 	bag_changed.emit()
 	return true
 
@@ -358,9 +451,9 @@ func to_save_dict() -> Dictionary:
 	var rings: Array = []
 	for ring in _rings:
 		rings.append(ring.to_dict() if ring != null else {})
-	var belt: Array[String] = []
-	for item in _consumable_belt:
-		belt.append(item.resource_path if item != null else "")
+	var belt: Array = []
+	for inst in _consumable_belt:
+		belt.append(inst.to_dict() if inst != null else {})
 	var bag: Array = []
 	for inst in _bag:
 		bag.append(inst.to_dict())
@@ -398,14 +491,14 @@ func apply_save_dict(d: Dictionary) -> void:
 		if inst != null:
 			_rings[i] = inst
 			ring_changed.emit(i, inst.base, null)
+	# New saves store belt instances as dicts; legacy saves stored bare paths ("" = empty slot).
 	for i in d["consumable_belt"].size():
-		var path: String = d["consumable_belt"][i]
-		if path.is_empty() or i >= _consumable_belt.size():
+		if i >= _consumable_belt.size():
 			continue
-		var data := load(path) as ConsumableData
-		if data != null:
-			_consumable_belt[i] = data
-			consumable_belt_changed.emit(i, data, null)
+		var inst := _instance_from_save(d["consumable_belt"][i])
+		if inst != null and inst.base is ConsumableData:
+			_consumable_belt[i] = inst
+			consumable_belt_changed.emit(i, inst.base, null)
 	# New saves store each bag item as an instance dict; legacy saves stored bare base paths.
 	# _instance_from_save handles both (dict -> from_dict, string -> fresh wrap, empty -> null).
 	for entry in d["bag"]:

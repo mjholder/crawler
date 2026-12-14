@@ -26,6 +26,12 @@ signal trainer_train_requested(weapon_index: int, attack_index: int)
 signal trainer_leave_requested
 signal town_travel_requested
 signal consumable_use_requested(index: int)
+## The player picked which held weapon (Enums.Slot.WEAPON / OFFHAND) to coat with belt item `belt_index`.
+signal coat_hand_chosen(belt_index: int, hand: Enums.Slot)
+## A Muddler in the bag was clicked (re-emitted from InventoryPanel).
+signal alchemy_requested(muddler: ItemInstance)
+## The Alchemy panel's Brew button (re-emitted from AlchemyPanel).
+signal alchemy_brew_requested(ingredients: Array, muddler: ItemInstance, distiller: ItemInstance, brew_name: String)
 signal continue_requested
 signal reward_claim_requested(index: int)
 signal reward_take_all_requested
@@ -83,6 +89,8 @@ signal reward_continue_requested
 @onready var _victory_panel: VictoryPanel = $VictoryPanel
 # Built in code (no node in game.tscn) — added as the last child in _ready so it draws on top.
 var _reward_panel: RewardPanel = null
+var _coat_picker: PanelContainer = null  # code-built; see show_coat_hand_picker()
+var _alchemy_panel: AlchemyPanel = null
 
 const ACTION_SCENE := preload("res://scenes/action.tscn")
 const DAMAGE_NUMBER_SCENE := preload("res://scenes/damage_number.tscn")
@@ -166,6 +174,13 @@ func _ready() -> void:
 	_reward_panel.take_all_requested.connect(func() -> void: reward_take_all_requested.emit())
 	_reward_panel.discard_requested.connect(func(i: int) -> void: reward_discard_requested.emit(i))
 	_reward_panel.continue_requested.connect(func() -> void: reward_continue_requested.emit())
+	_alchemy_panel = AlchemyPanel.new()
+	_alchemy_panel.name = "AlchemyPanel"
+	add_child(_alchemy_panel)
+	_alchemy_panel.brew_requested.connect(func(ingredients: Array, muddler: ItemInstance, distiller: ItemInstance, brew_name: String) -> void:
+		alchemy_brew_requested.emit(ingredients, muddler, distiller, brew_name))
+	_alchemy_panel.close_requested.connect(hide_alchemy_panel)
+	_inventory_panel.alchemy_requested.connect(func(muddler: ItemInstance) -> void: alchemy_requested.emit(muddler))
 	# Transient message toast (e.g. "Not enough mana"). Positioned below the HUD's
 	# left column, which now runs down to ~y208 (health/armor/magic + Bag/Gold row).
 	_player_status_label = Label.new()
@@ -258,6 +273,64 @@ func set_consumables_enabled(enabled: bool) -> void:
 	_consumable_belt.set_can_use(enabled)
 
 
+func refresh_consumable_belt() -> void:
+	_consumable_belt.refresh()
+
+
+## Asks which held weapon to coat with the belt item at `belt_index`. `hands` is an Array of
+## {"hand": Enums.Slot, "name": String}. Emits coat_hand_chosen, or nothing on Cancel.
+func show_coat_hand_picker(belt_index: int, hands: Array) -> void:
+	hide_coat_hand_picker()
+	_coat_picker = PanelContainer.new()
+	var box := VBoxContainer.new()
+	_coat_picker.add_child(box)
+	var title := Label.new()
+	title.text = "Coat which weapon?"
+	box.add_child(title)
+	for entry in hands:
+		var btn := Button.new()
+		btn.text = String(entry["name"])
+		var hand: Enums.Slot = entry["hand"]
+		btn.pressed.connect(func() -> void:
+			hide_coat_hand_picker()
+			coat_hand_chosen.emit(belt_index, hand))
+		box.add_child(btn)
+	var cancel := Button.new()
+	cancel.text = "Cancel"
+	cancel.pressed.connect(hide_coat_hand_picker)
+	box.add_child(cancel)
+	add_child(_coat_picker)
+	_coat_picker.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+
+
+func hide_coat_hand_picker() -> void:
+	if _coat_picker != null:
+		_coat_picker.queue_free()
+		_coat_picker = null
+
+
+# --- Alchemy ---
+
+func show_alchemy_panel(bag: Array, luck: float, muddler: ItemInstance) -> void:
+	_alchemy_panel.open(bag, luck, muddler)
+
+
+func refresh_alchemy_panel(bag: Array) -> void:
+	_alchemy_panel.refresh(bag)
+
+
+func show_alchemy_status(message: String) -> void:
+	_alchemy_panel.show_status(message)
+
+
+func hide_alchemy_panel() -> void:
+	_alchemy_panel.hide()
+
+
+func is_alchemy_open() -> bool:
+	return _alchemy_panel.visible
+
+
 # --- Navigation ---
 
 func show_main_menu() -> void:
@@ -274,11 +347,20 @@ func start_game() -> void:
 
 
 func handle_esc() -> void:
+	# Esc closes an open alchemy overlay before it toggles the pause menu.
+	if _coat_picker != null:
+		hide_coat_hand_picker()
+		return
+	if _alchemy_panel != null and _alchemy_panel.visible:
+		hide_alchemy_panel()
+		return
 	_pause_menu.visible = not _pause_menu.visible
 
 
 func return_to_main_menu() -> void:
 	_pause_menu.hide()
+	hide_coat_hand_picker()
+	hide_alchemy_panel()
 	_combat_hud.hide()
 	_world_map.hide()
 	_dialogue_panel.hide()

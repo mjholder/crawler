@@ -9,7 +9,9 @@ signal healed(amount: float)
 signal died
 signal turn_ended
 signal attack_performed(attack_data: AttackData, targets: Array)
-signal attack_hit(attack_data: AttackData, targets: Array)
+## `hand` is the slot whose action produced the hit (Enums.Slot.WEAPON = mainhand, OFFHAND = offhand),
+## so game.gd can apply that hand's weapon coat.
+signal attack_hit(attack_data: AttackData, targets: Array, hand: Enums.Slot)
 ## Offhand equivalents of attack_performed / cast_performed. Kept separate so a weapon in the
 ## offhand only animates on offhand actions (and vice-versa for the mainhand).
 signal offhand_attack_performed(attack_data: AttackData, targets: Array)
@@ -300,6 +302,8 @@ func _setup_background(background: BackgroundData) -> void:
 	shop_buy_multiplier = background.shop_buy_multiplier
 	shop_sell_multiplier = background.shop_sell_multiplier
 	add_gold(background.starting_gold)
+	for item in background.starting_items:
+		_inventory.add_to_bag(item)
 	if background.passive != null:
 		add_blessing(background.passive)
 
@@ -695,7 +699,7 @@ func _do_attack() -> void:
 			_in_flight_targets = targets
 		attack_performed.emit(attack_data, targets)
 		if not _attack_animation_pending:
-			attack_hit.emit(attack_data, targets)
+			attack_hit.emit(attack_data, targets, Enums.Slot.WEAPON)
 	else:
 		var off_data := _inventory.get_equipped(Enums.Slot.OFFHAND)
 		if off_data is WeaponData and off_data.scene != null and attack_data.target_mode != ActionData.TargetMode.SELF:
@@ -704,7 +708,7 @@ func _do_attack() -> void:
 			_offhand_in_flight_targets = targets
 			offhand_attack_performed.emit(attack_data, targets)
 		else:
-			attack_hit.emit(attack_data, targets)
+			attack_hit.emit(attack_data, targets, Enums.Slot.OFFHAND)
 
 
 # --- Rewards ---
@@ -1206,6 +1210,16 @@ func _apply_aoe_attack_effects() -> void:
 	for inst in _inventory.get_all_equipped_instances():
 		for effect in inst.aoe_attack_effects():
 			(effect as Effect).apply(self, self)
+
+
+## CoatHitsRider: extra hits every weapon coat lasts (Σ over equipped items). A coat lasts 1 + this.
+func coat_hits_bonus() -> int:
+	var total := 0
+	if _inventory == null:
+		return total
+	for inst in _inventory.get_all_equipped_instances():
+		total += inst.coat_hits_bonus()
+	return total
 
 
 ## UnarmedHitRider: extra effects every equipped rider adds to each unarmed attack's hit.
@@ -1817,7 +1831,7 @@ func _on_weapon_hit_landed() -> void:
 	var targets := _in_flight_targets
 	_in_flight_attack_data = null
 	_in_flight_targets = []
-	attack_hit.emit(attack_data, targets)
+	attack_hit.emit(attack_data, targets, Enums.Slot.WEAPON)
 
 
 func _on_offhand_animation_finished() -> void:
@@ -1842,7 +1856,7 @@ func _on_offhand_hit_landed() -> void:
 	var targets := _offhand_in_flight_targets
 	_offhand_in_flight_attack_data = null
 	_offhand_in_flight_targets = []
-	attack_hit.emit(attack_data, targets)
+	attack_hit.emit(attack_data, targets, Enums.Slot.OFFHAND)
 
 
 func _flash_hurt_overlay() -> void:

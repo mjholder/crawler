@@ -431,8 +431,9 @@ func apply_status_save_array(arr: Array) -> void:
 ## No-op when no bus is injected or the status declares no subscriptions.
 func _wire_status_subscriptions(instance: StatusInstance) -> void:
 	var on_hit := instance.data.on_hit_effect as Effect
+	var on_hit_self := instance.data.on_hit_self_effect as Effect
 	var on_dodge := instance.data.on_dodge_effect as Effect
-	if _status_bus == null or (instance.data.subscriptions.is_empty() and on_hit == null and on_dodge == null):
+	if _status_bus == null or (instance.data.subscriptions.is_empty() and on_hit == null and on_hit_self == null and on_dodge == null):
 		return
 	var sub := Subscription.new()
 	var bearer := self
@@ -447,6 +448,11 @@ func _wire_status_subscriptions(instance: StatusInstance) -> void:
 		sub.add(Signal(_status_bus, &"player_attack_hit"), func(payload: Dictionary) -> void:
 			for t in payload["targets"]:
 				on_hit.apply(bearer, t))
+	# Imbue (self): each struck target grants the bearer the effect once (Batter's Bolster per hit).
+	if on_hit_self != null and bearer is Player and _status_bus.has_signal(&"player_attack_hit"):
+		sub.add(Signal(_status_bus, &"player_attack_hit"), func(payload: Dictionary) -> void:
+			for _t in payload["targets"]:
+				on_hit_self.apply(bearer, bearer))
 	# Parry: a dodged attack's attacker takes the effect.
 	if on_dodge != null and bearer is Player and _status_bus.has_signal(&"player_dodged"):
 		sub.add(Signal(_status_bus, &"player_dodged"), func(payload: Dictionary) -> void:

@@ -130,11 +130,15 @@ func _rebuild_list() -> void:
 	for item: ItemInstance in items:
 		var price := _get_display_price(item)
 		var btn : Button = _button.instantiate()
-		btn.text = "%s — %dg" % [item.base.item_name, price]
+		btn.text = "%s — %dg" % [item.label(), price]
 		btn.add_theme_color_override("font_color", Enums.RARITY_COLORS.get(item.rarity, Color.WHITE))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _mode == Mode.BUY:
 			btn.disabled = price > _gold or _bag_full
+		elif not item.is_sellable():
+			# A potion or poison that has been used can't be sold.
+			btn.disabled = true
+			btn.tooltip_text = "Used items can't be sold"
 		btn.pressed.connect(_on_row_pressed.bind(item))
 		btn.mouse_entered.connect(_show_detail.bind(item))
 		btn.mouse_exited.connect(_hide_detail)
@@ -163,7 +167,7 @@ func _show_detail(item: ItemInstance) -> void:
 	var base := item.base
 	var price := _get_display_price(item)
 	var rarity_color: Color = Enums.RARITY_COLORS.get(item.rarity, Color.WHITE)
-	_detail_name_label.text = base.item_name
+	_detail_name_label.text = item.display_name()
 	_detail_name_label.add_theme_color_override("font_color", rarity_color)
 	_detail_price_label.text = "Price: %dg" % price
 	var lines: Array[String] = [Enums.RARITY_NAMES.get(item.rarity, "")]
@@ -176,6 +180,9 @@ func _show_detail(item: ItemInstance) -> void:
 	if base.spell_cost_multiplier != 1.0:
 		var pct := int(round((1.0 - base.spell_cost_multiplier) * 100.0))
 		lines.append("-%d%% Spell Cost" % pct)
+	var alchemy_text := Alchemy.describe(item)
+	if alchemy_text != "":
+		lines.append(alchemy_text)
 	for tag in item.tags:
 		if tag != null:
 			lines.append("◆ %s — %s" % [tag.tag_name, tag.description])
@@ -193,10 +200,11 @@ func _hide_detail() -> void:
 
 # --- Helpers ---
 
+## Mirrors ShopEvent.get_buy_price / get_sell_price: the item's value (ItemInstance.sell_price) × mult.
 func _get_display_price(item: ItemInstance) -> int:
 	if _mode == Mode.BUY:
-		return roundi(item.base.price * _buy_mult)
-	return roundi(item.base.price * _sell_mult)
+		return roundi(item.sell_price() * _buy_mult)
+	return roundi(item.sell_price() * _sell_mult)
 
 
 func _format_stat_modifiers(modifiers: Dictionary) -> String:

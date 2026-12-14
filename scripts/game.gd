@@ -140,6 +140,9 @@ func _ready() -> void:
 	_gui.attack_requested.connect(_on_action_requested)
 	_gui.end_turn_requested.connect(_on_end_turn_requested)
 	_gui.consumable_use_requested.connect(_on_consumable_use_requested)
+	_gui.coat_hand_chosen.connect(_on_gui_coat_hand_chosen)
+	_gui.alchemy_requested.connect(_on_gui_alchemy_requested)
+	_gui.alchemy_brew_requested.connect(_on_gui_alchemy_brew_requested)
 	_gui.dialogue_complete.connect(_on_gui_dialogue_complete)
 	_gui.skill_check_complete.connect(_on_gui_skill_check_complete)
 	_gui.rest_requested.connect(_on_gui_rest_requested)
@@ -579,7 +582,7 @@ func _on_player_stats_changed(stats: Dictionary) -> void:
 	_gui.update_player_health(player.health, player.max_health)
 
 
-func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
+func _on_player_attack_hit(attack_data: AttackData, targets: Array, hand: Enums.Slot = Enums.Slot.WEAPON) -> void:
 	# SELF-mode attacks (e.g. Brace) keep targets=[player] for effect-application below,
 	# but don't fire the bus signal — procs want "hostile hit" semantics, not self-buffs.
 	if attack_data.target_mode != ActionData.TargetMode.SELF:
@@ -592,6 +595,11 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 	var effects: Array = attack_data.effects
 	if attack_data.unarmed:
 		effects = attack_data.effects + player.unarmed_hit_effects()
+	# Alchemy: a coated weapon adds its poison to every target the swing lands on (not missed, not
+	# dodged). One charge per attack, spent only if the swing landed on at least one target.
+	var coated := _coated_weapon_for(attack_data, hand)
+	var coat_effects: Array = coated.coat_hit_effects() if coated != null else []
+	var landed_any := false
 	for target in targets:
 		if target == null:
 			continue
@@ -603,10 +611,24 @@ func _on_player_attack_hit(attack_data: AttackData, targets: Array) -> void:
 			continue
 		# One crit roll per target governs the whole hit — damage and stacks double together.
 		var crit_mult := Combatant.CRIT_MULTIPLIER if player.roll_crit() else 1.0
-		Hit.resolve(effects, player, target, crit_mult, weapon_ctx)
+		# Enemies dodge inside take_damage; listen for it so a dodged swing doesn't deliver the coat.
+		var dodged := [false]
+		var on_dodged := func() -> void: dodged[0] = true
+		if target is Enemy:
+			(target as Enemy).dodged.connect(on_dodged)
+		var hit := Hit.resolve(effects, player, target, crit_mult, weapon_ctx)
+		if target is Enemy:
+			(target as Enemy).dodged.disconnect(on_dodged)
+		if not coat_effects.is_empty() and not dodged[0]:
+			landed_any = true
+			_apply_coat_effects(coat_effects, target, crit_mult, weapon_ctx, hit)
 		_apply_player_crit_procs(target, crit_mult)
 		if target is Enemy:
 			print("[PLAYER] %s on %s" % [attack_data.display_name, (target as Enemy).enemy_name])
+	if coated != null and landed_any:
+		coated.spend_coat_hit()
+		if not coated.has_coat():
+			_gui.log_message("The coating on your %s is spent." % coated.display_name())
 
 
 func _on_enemy_move_performed(enemy: Enemy, move: EnemyMoveData) -> void:
@@ -876,6 +898,11 @@ func _exit_event() -> void:
 	if current_event == null:
 		return
 	_cancel_targeting()
+	_gui.hide_coat_hand_picker()
+	_gui.hide_alchemy_panel()
+	# The once-per-turn limit is combat-only; clear it so the belt isn't greyed out between events.
+	player.get_inventory().reset_consumable_turn_flags()
+	_gui.refresh_consumable_belt()
 	current_event._on_exit(self)
 	current_event.queue_free()
 	current_event = null
@@ -1068,7 +1095,7 @@ func _on_gui_shop_buy_requested(item: ItemInstance) -> void:
 	if player.gold < price:
 		_gui.show_shop_status("Not enough gold")
 		return
-	if inventory.is_bag_full():
+	if not inventory.can_accept(item):
 		_gui.show_shop_status("Bag full")
 		return
 	_gui.show_shop_status("")
@@ -1082,6 +1109,10 @@ func _on_gui_shop_sell_requested(item: ItemInstance) -> void:
 		return
 	var se := current_event as ShopEvent
 	var inventory: Inventory = player.get_node("Inventory")
+	# A potion or poison that has been used can't be sold.
+	if not item.is_sellable():
+		_gui.show_shop_status("Used items can't be sold")
+		return
 	# Remove first: pay only if this exact instance actually left the bag.
 	if not inventory.remove_instance_from_bag(item):
 		return
@@ -1093,6 +1124,67 @@ func _on_gui_shop_leave_requested() -> void:
 	_gui.hide_shop()
 	if current_event is ShopEvent:
 		(current_event as ShopEvent).on_leave()
+
+
+# --- Alchemy ---
+
+## Brewing happens at world-map rest nodes and in the end-of-act town — never at a mid-dungeon rest.
+func _can_brew() -> bool:
+	if current_event is EndActEvent:
+		return true
+	return current_event is RestEvent and _active_world_node is RestMapNode
+
+
+func _on_gui_alchemy_requested(muddler: ItemInstance) -> void:
+	if not _can_brew():
+		_gui.show_status("You can only brew at a rest site or in town.")
+		return
+	var inventory := player.get_inventory()
+	_gui.show_alchemy_panel(inventory.get_bag_instances(), player.get_effective_stat(Enums.Stat.LUCK), muddler)
+
+
+## Re-checks the brew against the live bag (the panel's preview is advisory), consumes one unit of
+## each slotted ingredient, and adds the brewed consumable to the bag.
+func _on_gui_alchemy_brew_requested(ingredients: Array, muddler: ItemInstance, distiller: ItemInstance, brew_name: String) -> void:
+	if not _can_brew():
+		return
+	var inventory := player.get_inventory()
+	var bag := inventory.get_bag_instances()
+	if muddler == null or not bag.has(muddler) or (distiller != null and not bag.has(distiller)):
+		_gui.show_alchemy_status("You no longer have that apparatus.")
+		return
+	var distiller_data: ApparatusData = distiller.base if distiller != null else null
+	var result := Alchemy.preview(ingredients, muddler.base, distiller_data, player.get_effective_stat(Enums.Stat.LUCK))
+	if result["error"] != "":
+		_gui.show_alchemy_status(result["error"])
+		return
+	# One unit from each ingredient's smallest stack, so partial stacks get used up first.
+	var stacks: Array[ItemInstance] = []
+	for ing in ingredients:
+		var stack := _smallest_stack(bag, ing)
+		if stack == null:
+			_gui.show_alchemy_status("You no longer have %s." % (ing as IngredientData).item_name)
+			return
+		stacks.append(stack)
+	var frees_slot := stacks.any(func(s: ItemInstance) -> bool: return s.count == 1)
+	if inventory.bag_space() == 0 and not frees_slot:
+		_gui.show_alchemy_status("Your bag is full.")
+		return
+	for stack in stacks:
+		inventory.consume_ingredient_unit(stack)
+	var final_name := brew_name if brew_name != "" else String(result["auto_name"])
+	var brewed := ItemInstance.brewed(Alchemy.template_for(result["delivery"]), result["effects"], result["uses"], result["price"], final_name)
+	inventory.add_instance_to_bag(brewed)
+	_gui.refresh_alchemy_panel(inventory.get_bag_instances())
+	_gui.show_alchemy_status("Brewed %s." % final_name)
+
+
+func _smallest_stack(bag: Array, ingredient: IngredientData) -> ItemInstance:
+	var best: ItemInstance = null
+	for inst in bag:
+		if inst.base == ingredient and (best == null or inst.count < best.count):
+			best = inst
+	return best
 
 
 # --- End-of-Act Town ---
@@ -1353,34 +1445,119 @@ func _on_gui_dialogue_complete(terminal_node_id: String) -> void:
 
 # --- Consumable Dispatch ---
 # This path never calls execute_action() and never marks a hand used — turn does not end.
+# In combat each belt item can be used once per player turn (ItemInstance.used_this_turn, reset in
+# _start_player_turn); outside combat there is no limit. SPLASH and COAT work in combat only, and a
+# use with no valid target spends nothing.
 
 func _on_consumable_use_requested(index: int) -> void:
 	if state in [Enums.TurnState.ENEMY_TURN, Enums.TurnState.GAME_OVER, Enums.TurnState.VICTORY]:
 		return
-	var inventory := player.get_node("Inventory") as Inventory
-	var data: ConsumableData = inventory.get_consumable_at(index)
-	if data == null:
+	var inventory := player.get_inventory()
+	var inst := inventory.get_consumable_instance_at(index)
+	if inst == null:
 		return
-	inventory.consume(index)
-	_apply_consumable_effect(data)
+	if current_event is CombatEvent and inst.used_this_turn:
+		_gui.log_message("%s has already been used this turn." % inst.display_name())
+		return
+	var data := inst.base as ConsumableData
+	if data.delivery == ConsumableData.Delivery.COAT:
+		_begin_coat(index)
+		return
+	var targets := _resolve_consumable_targets(data.delivery)
+	if targets.is_empty():
+		return
+	var effects := inst.consumable_effects()
+	inventory.use_consumable(index)
+	for target in targets:
+		Hit.resolve(effects, player, target)
+	_emit_consumable_used(data)
+
+
+func _emit_consumable_used(data: ConsumableData) -> void:
 	player.consumable_used.emit(data)
 	consumable_used.emit({"consumable": data})
 
 
-func _apply_consumable_effect(data: ConsumableData) -> void:
-	var targets := _resolve_consumable_targets(data.target_mode)
-	for target in targets:
-		Hit.resolve(data.effects, player, target)
-
-
-func _resolve_consumable_targets(mode: ConsumableData.TargetMode) -> Array:
-	match mode:
-		ConsumableData.TargetMode.ALL_ENEMIES:
+func _resolve_consumable_targets(delivery: ConsumableData.Delivery) -> Array:
+	match delivery:
+		ConsumableData.Delivery.SPLASH:
 			if not current_event is CombatEvent:
 				return []
 			return (current_event as CombatEvent)._enemies.filter(
 				func(e: Enemy) -> bool: return not e.is_dead)
+		ConsumableData.Delivery.COAT:
+			return []
 	return [player]
+
+
+# --- Weapon Coats ---
+
+## Held hands that can take a coat: each slot holding a WeaponData. Unarmed hands can't be coated.
+## Array of {"hand": Enums.Slot, "name": String}.
+func _coatable_hands() -> Array:
+	var out: Array = []
+	var inventory := player.get_inventory()
+	for hand in [Enums.Slot.WEAPON, Enums.Slot.OFFHAND]:
+		var weapon := inventory.get_equipped_instance(hand)
+		if weapon != null and weapon.base is WeaponData:
+			out.append({"hand": hand, "name": weapon.display_name()})
+	return out
+
+
+## Starts coating with the belt poison at `index`: one weapon is coated directly, two ask the player.
+func _begin_coat(index: int) -> void:
+	if not current_event is CombatEvent:
+		return
+	var hands := _coatable_hands()
+	if hands.is_empty():
+		_gui.log_message("You have no weapon to coat.")
+		return
+	if hands.size() == 1:
+		_apply_coat(index, hands[0]["hand"])
+		return
+	_gui.show_coat_hand_picker(index, hands)
+
+
+func _on_gui_coat_hand_chosen(index: int, hand: Enums.Slot) -> void:
+	if not current_event is CombatEvent:
+		return
+	if state in [Enums.TurnState.ENEMY_TURN, Enums.TurnState.GAME_OVER, Enums.TurnState.VICTORY]:
+		return
+	_apply_coat(index, hand)
+
+
+## Coats the weapon in `hand` with the belt poison at `index` (replacing any coat) and spends one use.
+func _apply_coat(index: int, hand: Enums.Slot) -> void:
+	var inventory := player.get_inventory()
+	var inst := inventory.get_consumable_instance_at(index)
+	var weapon := inventory.get_equipped_instance(hand)
+	if inst == null or inst.used_this_turn or weapon == null or not weapon.base is WeaponData:
+		return
+	weapon.apply_coat(inst.brewed_effects, 1 + player.coat_hits_bonus())
+	inventory.use_consumable(index)
+	_gui.log_message("You coat your %s with %s." % [weapon.display_name(), inst.display_name()])
+	_emit_consumable_used(inst.base as ConsumableData)
+
+
+## The weapon instance whose coat rides this attack, or null. Unarmed and SELF attacks never carry one.
+func _coated_weapon_for(attack_data: AttackData, hand: Enums.Slot) -> ItemInstance:
+	if attack_data.unarmed or attack_data.target_mode == ActionData.TargetMode.SELF:
+		return null
+	var weapon := player.get_inventory().get_equipped_instance(hand)
+	if weapon == null or not weapon.base is WeaponData or not weapon.has_coat():
+		return null
+	return weapon
+
+
+## Applies a coat to one target the swing landed on. A requires_hp_loss coat effect lands only if the
+## swing itself drew blood.
+func _apply_coat_effects(coat_effects: Array, target: Node, crit_mult: float, ctx: Dictionary, hit: Hit) -> void:
+	if target is Enemy and (target as Enemy).is_dead:
+		return
+	for e in coat_effects:
+		if Hit.is_hp_gated(e) and not hit.drew_blood:
+			continue
+		(e as Effect).apply(player, target, crit_mult, ctx)
 
 
 # --- Turn Flow ---
@@ -1391,6 +1568,7 @@ func _start_player_turn() -> void:
 	if player.mana_regen > 0.0:
 		player.restore_mana(player.mana_regen)
 	player.begin_turn()
+	player.get_inventory().reset_consumable_turn_flags()
 	player_turn_started.emit({})
 	print("[ROUND %d] === Player Turn ===" % round_number)
 	if player.has_preventing_status():
@@ -1415,6 +1593,7 @@ func _on_player_turn_ended() -> void:
 func _run_enemy_turns() -> void:
 	state = Enums.TurnState.ENEMY_TURN
 	_gui.set_consumables_enabled(false)
+	_gui.hide_coat_hand_picker()
 	print("[ROUND %d] === Enemy Turn ===" % round_number)
 	(current_event as CombatEvent).run_enemy_turns()
 

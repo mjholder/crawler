@@ -12,6 +12,9 @@ extends RefCounted
 ## attack can carry a smaller scale. Tags may move both, via power_delta /
 ## scaling_delta, and are the only path that adds new stat_modifiers / procs / conditionals on
 ## top of the base. Enforced here — the one place effective numbers are composed.
+##
+## Alchemy: the instance also carries a consumable's brewed payload and remaining uses, an
+## ingredient stack's count, and a weapon's poison coat (see the Alchemy / stacking section).
 
 # --- Tuning tables (the two axes the law separates) ---
 ## Scaling-coefficient bonus per rarity tier. Rarity is the scaling-only mutation path.
@@ -37,6 +40,25 @@ var riders: Array = []  # Array[RiderData]
 ## weapon shares. An absent key means the chain's base tier (untrained).
 var attack_tiers: Dictionary = {}  # String chain resource_path -> int (Enums.Rarity)
 
+# --- Alchemy / stacking runtime state ---
+## Stack size, for IngredientData (1 for everything else).
+var count: int = 1
+## A consumable's payload: Array of {"effect": AlchemyEffectData, "quality": int}. Premade
+## consumables are seeded by wrap(); brewed ones by brewed().
+var brewed_effects: Array = []
+var uses_remaining: int = 0
+var max_uses: int = 0
+## Player-chosen name for a brewed consumable ("" = the base item_name).
+var custom_name: String = ""
+## Sell value of a brewed consumable before the shop multiplier; -1 = use base.price.
+var brewed_price: int = -1
+## Weapon coat (alchemy poison): Array of {"effect": AlchemyEffectData, "quality": int}, and the
+## attacks it has left. Persists between fights; a new coat replaces it.
+var coat_effects: Array = []
+var coat_hits: int = 0
+## Runtime only (never saved): this belt consumable was used during the current player turn.
+var used_this_turn: bool = false
+
 
 func _init(base_data: EquipmentData = null) -> void:
 	base = base_data
@@ -52,7 +74,140 @@ static func wrap(base_data: EquipmentData) -> ItemInstance:
 		inst.rarity = base_data.item_rarity()
 		inst.tags = base_data.default_tags.duplicate()
 		inst.riders = base_data.default_riders.duplicate()
+		if base_data is ConsumableData:
+			inst._init_premade(base_data as ConsumableData)
 	return inst
+
+
+# --- Alchemy / stacking ---
+
+## A brewed consumable over `template` (Alchemy.template_for). `effects` is Alchemy.preview()'s
+## "effects" list.
+static func brewed(template: ConsumableData, effects: Array, uses: int, price: int, brewed_name: String) -> ItemInstance:
+	var inst := ItemInstance.new(template)
+	inst.brewed_effects = effects.duplicate(true)
+	inst.max_uses = maxi(uses, 1)
+	inst.uses_remaining = inst.max_uses
+	inst.brewed_price = price
+	inst.custom_name = brewed_name
+	return inst
+
+
+## Seeds a premade consumable: each authored alchemical effect at premade quality (Good gear, LCK 50).
+func _init_premade(data: ConsumableData) -> void:
+	brewed_effects.clear()
+	var uses := -1
+	for alch in data.alchemy_effects:
+		if alch == null:
+			continue
+		var q: int = alch.compute_quality(Alchemy.PREMADE_APPARATUS_QUALITY, Alchemy.PREMADE_LUCK)
+		brewed_effects.append({"effect": alch, "quality": q})
+		var u: int = alch.compute_uses(Alchemy.PREMADE_APPARATUS_QUALITY, Alchemy.PREMADE_LUCK)
+		uses = u if uses < 0 else mini(uses, u)
+	max_uses = maxi(uses, 1)
+	uses_remaining = max_uses
+
+
+## Each entry's Effects wrapped in a QualityEffect carrying that entry's quality.
+static func wrap_quality_effects(entries: Array) -> Array:
+	var out: Array = []
+	for entry in entries:
+		var alch := entry.get("effect") as AlchemyEffectData
+		if alch == null:
+			continue
+		var q := int(entry.get("quality", 1))
+		for e in alch.effects:
+			if e is Effect:
+				out.append(QualityEffect.make(e as Effect, q))
+	return out
+
+
+## The Effects one use of this consumable resolves.
+func consumable_effects() -> Array:
+	return ItemInstance.wrap_quality_effects(brewed_effects)
+
+
+## The Effects this weapon's coat adds to a hit.
+func coat_hit_effects() -> Array:
+	return ItemInstance.wrap_quality_effects(coat_effects)
+
+
+func has_coat() -> bool:
+	return coat_hits > 0 and not coat_effects.is_empty()
+
+
+## Coats this weapon, replacing any existing coat.
+func apply_coat(effects: Array, hits: int) -> void:
+	coat_effects = effects.duplicate(true)
+	coat_hits = maxi(hits, 1)
+
+
+## Spends one coat charge; the coat is removed at zero.
+func spend_coat_hit() -> void:
+	coat_hits -= 1
+	if coat_hits <= 0:
+		coat_hits = 0
+		coat_effects.clear()
+
+
+## Extra coat hits this item grants its wearer (Σ CoatHitsRider).
+func coat_hits_bonus() -> int:
+	var total := 0
+	for rider in effective_riders():
+		if rider is CoatHitsRider:
+			total += (rider as CoatHitsRider).bonus_hits
+	return total
+
+
+## The item's name: the custom (brewed) name, else the base item_name.
+func display_name() -> String:
+	if custom_name != "":
+		return custom_name
+	return base.item_name if base != null else ""
+
+
+## Button label: adds the stack count, remaining uses, or coat charges.
+func label() -> String:
+	var text := display_name()
+	if base is IngredientData:
+		return "%s x%d" % [text, count]
+	if base is ConsumableData:
+		return "%s (%d)" % [text, uses_remaining]
+	if has_coat():
+		return "%s [coated %d]" % [text, coat_hits]
+	return text
+
+
+## A consumable that has been used can't be sold.
+func is_sellable() -> bool:
+	return not (base is ConsumableData and uses_remaining < max_uses)
+
+
+## Value before the shop's sell multiplier: brewed price, else base price; × count for a stack.
+func sell_price() -> int:
+	var unit := brewed_price if brewed_price >= 0 else (base.price if base != null else 0)
+	if base is IngredientData:
+		return unit * count
+	return unit
+
+
+static func _effects_to_save(entries: Array) -> Array:
+	var out: Array = []
+	for entry in entries:
+		var alch := entry.get("effect") as AlchemyEffectData
+		if alch == null or alch.resource_path == "":
+			continue
+		out.append({"effect": alch.resource_path, "quality": int(entry.get("quality", 1))})
+	return out
+
+
+static func _effects_from_save(saved: Array) -> Array:
+	var out: Array = []
+	for entry in saved:
+		var alch := load(String(entry.get("effect", ""))) as AlchemyEffectData
+		if alch != null:
+			out.append({"effect": alch, "quality": int(entry.get("quality", 1))})
+	return out
 
 
 # --- Weapon anatomy (composed) ---
@@ -408,6 +563,14 @@ func to_dict() -> Dictionary:
 		"tags": tag_paths,
 		"riders": rider_paths,
 		"attack_tiers": attack_tiers.duplicate(),
+		"count": count,
+		"brewed_effects": ItemInstance._effects_to_save(brewed_effects),
+		"uses_remaining": uses_remaining,
+		"max_uses": max_uses,
+		"custom_name": custom_name,
+		"brewed_price": brewed_price,
+		"coat_effects": ItemInstance._effects_to_save(coat_effects),
+		"coat_hits": coat_hits,
 	}
 
 
@@ -436,4 +599,18 @@ static func from_dict(d: Dictionary) -> ItemInstance:
 	var saved_tiers: Dictionary = d.get("attack_tiers", {})
 	for chain_path in saved_tiers:
 		inst.attack_tiers[String(chain_path)] = int(saved_tiers[chain_path])
+	# Alchemy state. Saves predating alchemy have none of these keys: defaults apply, and a
+	# consumable without a saved payload is re-seeded as premade.
+	inst.count = int(d.get("count", 1))
+	inst.custom_name = String(d.get("custom_name", ""))
+	inst.brewed_price = int(d.get("brewed_price", -1))
+	inst.coat_effects = ItemInstance._effects_from_save(d.get("coat_effects", []))
+	inst.coat_hits = int(d.get("coat_hits", 0))
+	if base_data is ConsumableData:
+		if d.has("brewed_effects"):
+			inst.brewed_effects = ItemInstance._effects_from_save(d["brewed_effects"])
+			inst.max_uses = int(d.get("max_uses", 1))
+			inst.uses_remaining = int(d.get("uses_remaining", inst.max_uses))
+		else:
+			inst._init_premade(base_data as ConsumableData)
 	return inst

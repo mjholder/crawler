@@ -34,12 +34,13 @@ here; `make guide-check` fails on any field without one.
 - [AttackData](#attackdata)
 - [AttackChain](#attackchain)
 - [TagData](#tagdata)
-- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, MainhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider, DodgeDecayRider, DodgeProcRider, AoeAttackProcRider, UnarmedHitRider, CritDamageRider, CritProcRider](#riderdata)
+- [Riders: RiderData, StackBonusRider, PotencyRider, InnateSpellRider, PowerRider, ArmorReflectRider, StatusResistRider, OffhandAttackRider, MainhandAttackRider, StatusStackRider, SpellPowerRider, ManaCapacityRider, SpellAbsorbRider, DodgeDecayRider, DodgeProcRider, AoeAttackProcRider, UnarmedHitRider, CritDamageRider, CritProcRider, CoatHitsRider](#riderdata)
 - [Effects: Damage, Burst, Chain, Heal, Buff, Power Buff, Brace, Status](#effects)
 - [ConditionalModifier](#conditionalmodifier)
 - [ProcDef](#procdef)
 - [StatusData](#statusdata)
 - [ConsumableData](#consumabledata)
+- [Alchemy: AlchemyEffectData, IngredientData, ApparatusData](#alchemyeffectdata)
 - [PlayerClassData](#playerclassdata)
 - [ShopData](#shopdata)
 - [LootPoolData / LootEntry](#lootpooldata)
@@ -717,6 +718,12 @@ Every rider has these base fields:
 |---|---|---|---|
 | `effects` | Pool of effects. Each time the wearer crits a living enemy with an attack, spell or power, one effect is picked at random and applied to that enemy (not crit-boosted). Once per enemy crit, so an AOE crit on three enemies rolls three times. | Resource list (`Effect`) | `[apply_poison.tres, apply_stun.tres, …]` |
 
+#### CoatHitsRider
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `bonus_hits` | Extra attacks every weapon coat (alchemy poison) the wearer applies lasts. A coat lasts 1 + the sum of every equipped CoatHitsRider. | Integer | `1` |
+
 ---
 
 ### Effects
@@ -860,6 +867,7 @@ Poison, Stun, Bleed).
 | `status_data` | The `StatusData` resource to apply. | Resource picker or inline | `res://resources/effects/statuses/poison.tres` |
 | `stacks` | How many stacks this application grants. A crit doubles it. | Integer | `1`, `3` |
 | `requires_hp_loss` | Bleed's signature: the status only lands if the hit it rides on actually reduced HP (a fully armor-absorbed hit doesn't apply it). Only matters inside an action's `effects` list. | Checkbox | `false` |
+| `stacks_from_quality` | Alchemy: the stacks come from the brewed quality instead of `stacks` (min 1). Use on effects listed by an `AlchemyEffectData`, e.g. Venom's poison. A crit still doubles them. | Checkbox | `true` |
 
 ---
 
@@ -934,6 +942,7 @@ to a combatant.
 | `widens_to_all_enemies` | Hyperfocus: while the **player** holds this status, their single-target attacks and powers hit every enemy. Spells are unaffected. | Checkbox | `false` |
 | `miss_chance` | Blind: the chance (0–1) that each of the bearer's weapon attacks misses a target. It's rolled before the target's dodge. Spells and powers are unaffected. The highest active value applies. | Number | `0.5` |
 | `on_hit_effect` | Imbue: while the **player** holds this status, every weapon hit applies this effect to each target struck. | Resource (inline or ref) | `apply_blunted.tres` |
+| `on_hit_self_effect` | Imbue (self): while the **player** holds this status, every weapon hit applies this effect to the player once per target struck (Batter: Bolster per enemy hit). | Resource (inline or ref) | `bolster_10_enemy.tres` |
 | `on_dodge_effect` | Parry: while the **player** holds this status, every attack they dodge applies this effect to the attacking enemy. | Resource (inline or ref) | `damage_20_plus_half_agi.tres` |
 | `subscriptions` | Game signal → Effect bindings active only while the status is held (e.g. retaliate on `player_damaged`). Per-turn effects belong in `on_tick` instead. | Subscriptions editor | `{ "player_damaged": <DamageEffect> }` |
 
@@ -948,19 +957,68 @@ Re-applying a status always adds to one instance's stacks; a crit doubles the st
 
 ### ConsumableData
 
-Extends `EquipmentData`. A single-use item placed in the consumable belt.
+Extends `EquipmentData`. A potion or poison placed in the consumable belt. Its strength comes from
+its alchemical effects: an authored ("premade") consumable is computed as if brewed with Good
+apparatus at LCK 50 — quality `floor(base_quality × 1.25)`, uses `floor(base_uses × 1.125)` (min 1).
+In combat each belt item can be used once per turn; outside combat there is no limit.
 
 All `EquipmentData` fields apply. Additional fields:
 
 | Field | In-game meaning | Widget | Example |
 |---|---|---|---|
-| `target_mode` | Who the item affects when used. | Enum dropdown | `SELF (0)`, `ALL_ENEMIES (1)` |
-| `effects` | Effects applied on use, in order. | Array of `Effect` refs or inline | `[heal_25_flat.tres]` |
+| `delivery` | How it's used. DRINK applies to you. COAT coats a held weapon during combat; the next attack that lands applies it to every target struck. SPLASH hits all enemies during combat. | Enum dropdown | `DRINK (0)`, `COAT (1)`, `SPLASH (2)` |
+| `alchemy_effects` | The alchemical effects it carries, each at premade quality. | Resource list (`AlchemyEffectData`) | `[healing.tres]` |
 | `use_sfx` | Sound played on use. | Asset picker (AudioStream) | |
 | `is_consumable` | Internal marker, always true. Not saved to the file — ignore it. | Checkbox | |
 
 Note: `slot` on a consumable is ignored — consumables go into belt slots, not
 equipment slots. `price` is still used by shops.
+
+---
+
+### AlchemyEffectData
+
+One alchemical property an ingredient carries (Healing, Venom, …). Two slotted ingredients sharing
+the same `AlchemyEffectData` put it into the brew. Lives in `resources/alchemy/effects/`.
+
+Quality = `floor(base_quality × muddler quality × (1 + LCK/200))`, min 1.
+Uses = `floor(base_uses × distiller quality × (1 + LCK/400))`, min 1 (no distiller = 0.5).
+A brew with several effects gets the lowest uses among them.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `display_name` | Name shown on ingredients, previews and auto-named brews. | Text | `"Healing"` |
+| `description` | Short description of what it does. | Textarea | |
+| `icon` | Optional icon. | Asset picker (Texture2D) | |
+| `polarity` | POSITIVE brews are drunk; NEGATIVE brews are weapon coats (or splash with Flash Powder). Mixing both is blocked. | Enum dropdown | `POSITIVE (0)`, `NEGATIVE (1)` |
+| `base_quality` | The magnitude before apparatus and LCK — the number itself (25 = 25 HP, 3 = 3 stacks). Effects read it as the `quality` expression variable. | Float | `20` |
+| `base_uses` | Swigs or coatings before apparatus and LCK. | Integer | `1` |
+| `effects` | Effects applied per use. Use `quality` in their expressions (`HealEffect "quality"`), or `stacks_from_quality` on a `StatusEffect`. | Resource list (`Effect`) | `[heal_quality.tres]` |
+
+#### IngredientData
+
+Extends `EquipmentData`. An alchemy ingredient. Stacks in the bag (one slot per stack, up to
+`max_stack`; extras open a new slot). Each slot of the Alchemy panel takes a different ingredient
+type, and every slotted ingredient is used up.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `alchemy_effects` | Up to 3 alchemical effects. | Resource list (`AlchemyEffectData`) | `[healing.tres, might.tres, venom.tres]` |
+| `splash_catalyst` | Flash Powder: turns an all-negative brew into a splash poison. Can't be brewed with a positive effect. | Checkbox | `false` |
+| `max_stack` | Most units one bag slot holds. | Integer | `4` |
+
+`price` is per unit; a stack sells for price × count.
+
+#### ApparatusData
+
+Extends `EquipmentData`. Alchemy gear, owned in the bag (never equipped). Clicking a Muddler at a
+world-map rest or in town opens the Alchemy panel. Authored tiers: Basic 0.75, Good 1.0,
+Exquisite 1.5, Master 2.0.
+
+| Field | In-game meaning | Widget | Example |
+|---|---|---|---|
+| `kind` | MUDDLER scales quality and is required to brew; DISTILLER scales uses and is optional. | Enum dropdown | `MUDDLER (0)`, `DISTILLER (1)` |
+| `quality` | The multiplier. A brew's value is Σ ingredient prices × (muddler + distiller quality) / 2. | Float | `1.0` |
 
 ---
 
@@ -1102,6 +1160,7 @@ shift, starting gold, economy tweaks, and one optional passive. Fixed for the wh
 | `icon` | Icon shown in character creation. | Asset picker (Texture2D) | |
 | `stat_modifiers` | Flat stat shift for the whole run. Negative values are fine for a drawback. | Stat-dict editor | `CONSTITUTION +5, LUCK -3` |
 | `starting_gold` | Gold the character starts the run with. | Integer | `25` |
+| `starting_items` | Items added to the bag at run start (e.g. a Basic Muddler and a few ingredients). | Resource list (`EquipmentData`) | `[muddler_basic.tres]` |
 | `gold_reward_multiplier` | Multiplies gold received from events. `1.0` = normal. | Float | `1.2` |
 | `shop_buy_multiplier` | Multiplied onto shop buy prices. Lower = cheaper purchases. | Float | `0.9` |
 | `shop_sell_multiplier` | Multiplied onto shop sell prices. Higher = better sales. | Float | `1.1` |

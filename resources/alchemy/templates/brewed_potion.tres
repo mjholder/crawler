@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ConsumableData" format=3]
+
+[ext_resource type="Script" path="res://scripts/consumable_data.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+item_name = "Brewed Potion"
+description = "A potion of your own brewing. Drink it."
+delivery = 0

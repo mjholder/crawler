@@ -6,11 +6,12 @@ extends RefCounted
 ## armor (the node's current armor buffer, what's left this round), plus weapon-anatomy variables power, scaling, scale, coeff (bound from the optional `context`
 ## dict — the acting weapon's effective power/scaling, its scaling stat's value, and the resolved
 ## per-attack coefficient). power/scaling/scale default to 0 when absent; `coeff` defaults to 1.0
-## since it is a MULTIPLIER (its identity is 1, not 0).
+## since it is a MULTIPLIER (its identity is 1, not 0). `quality` is the brewed alchemy magnitude
+## (set by QualityEffect), 0 when absent.
 
 const VARS := [
 	"strength", "defense", "constitution", "agility", "spirit", "luck",
-	"max_health", "health", "power", "scaling", "scale", "coeff", "armor"
+	"max_health", "health", "power", "scaling", "scale", "coeff", "armor", "quality"
 ]
 
 var _expr: Expression = null
@@ -57,4 +58,6 @@ func _build_values(node: Node, context: Dictionary = {}) -> Array:
 	values.append(float(context.get("coeff", 1.0)))
 	var ar = node.get("armor") if node != null else null
 	values.append(float(ar) if ar != null else 0.0)
+	# Alchemy: the brewed magnitude of the effect being resolved (QualityEffect); 0 elsewhere.
+	values.append(float(context.get("quality", 0.0)))
 	return values

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AlchemyEffectData" format=3]
+
+[ext_resource type="Script" path="res://scripts/alchemy_effect_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_poison_quality.tres" id="2_new"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Venom"
+description = "Applies Poison stacks equal to its quality."
+polarity = 1
+base_quality = 3
+base_uses = 1
+effects = [ExtResource("2_new")]

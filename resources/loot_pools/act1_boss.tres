@@ -12,6 +12,7 @@
 [ext_resource type="Resource" path="res://resources/equipment/weapons/war_axe.tres" id="item_7"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/vorpal_blade.tres" id="item_8"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mage/pyre_scepter.tres" id="item_9"]
+[ext_resource type="Resource" path="res://resources/equipment/weapons/warhammer.tres" id="item_warhammer"]
 
 [sub_resource type="Resource" id="LootEntry_0"]
 script = ExtResource("2_entry")
@@ -68,6 +69,11 @@ script = ExtResource("2_entry")
 kind = 1
 weight = 2
 
+[sub_resource type="Resource" id="LootEntry_11"]
+script = ExtResource("2_entry")
+item = ExtResource("item_warhammer")
+weight = 1
+
 [resource]
 script = ExtResource("1_pool")
 display_name = "Act 1 — Boss"
@@ -76,5 +82,5 @@ gold_min = 60
 gold_max = 90
 item_count_min = 2
 item_count_max = 3
-entries = Array[ExtResource("2_entry")]([SubResource("LootEntry_0"), SubResource("LootEntry_1"), SubResource("LootEntry_2"), SubResource("LootEntry_3"), SubResource("LootEntry_4"), SubResource("LootEntry_5"), SubResource("LootEntry_6"), SubResource("LootEntry_7"), SubResource("LootEntry_8"), SubResource("LootEntry_9"), SubResource("LootEntry_10")])
+entries = Array[ExtResource("2_entry")]([SubResource("LootEntry_0"), SubResource("LootEntry_1"), SubResource("LootEntry_2"), SubResource("LootEntry_3"), SubResource("LootEntry_4"), SubResource("LootEntry_5"), SubResource("LootEntry_6"), SubResource("LootEntry_7"), SubResource("LootEntry_8"), SubResource("LootEntry_9"), SubResource("LootEntry_10"), SubResource("LootEntry_11")])
 rarity_weights = {1: 30, 2: 45, 3: 20, 4: 5}

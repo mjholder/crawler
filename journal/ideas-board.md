@@ -25,6 +25,7 @@ kanban-plugin: board
 
 ## In Review
 
+- [ ] Alchemy — Brewed Potions and Poisons — Multi-use potions / weapon coats / splash poisons brewed from stacking ingredients; Muddler + Distiller + LCK drive quality and uses. System shipped 2026-12-13; remaining: real ingredient table, loot/shop/background placement, icons, playtest. [[ideas/alchemy]]
 - [ ] Event Loot Pools — Act × Tier Reward Tables — `LootPoolData` + `LootGenerator` + spoils screen shipped; combat/boss events on Act 1 pools; spell rarity drives random-tome loot + rolled shop stock. Remaining: playtest/tuning, non-weapon affix content, spell rarity curve + more tomes, rarity pricing, LCK math, editor pool picker. [[ideas/event-loot-pools]]
 - [ ] Power Action Slot — A third per-round action slot (mainhand + offhand + power) filled by blessing / saint-tier powers and rare+ PowerRiders; foundation shipped 2026-12-06, awaiting playtest + content. [[ideas/power-action-slot]]
 - [ ] Content editor — inline sub-resource creation — Shipped as part of the creation wizard (2026-10-09): `+ new` on any picker opens a nested wizard with breadcrumb and wires the result in; awaiting in-browser verification. [[ideas/content-editor-inline-subresource-creation]]

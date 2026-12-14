@@ -1,6 +1,12 @@
 class_name InventoryPanel
 extends Control
 
+# --- Signals ---
+
+## A Muddler in the bag was clicked. game.gd opens the Alchemy panel when the player is at a brew
+## site (world-map rest or town) and ignores it elsewhere.
+signal alchemy_requested(muddler: ItemInstance)
+
 # --- Node References ---
 
 @onready var _paper_doll: PaperDoll = get_node_or_null("HBoxContainer/PaperDollPanel/PaperDoll")
@@ -49,6 +55,10 @@ func _on_visibility_changed() -> void:
 	# highlight and button focus don't linger.
 	if not visible and _selecting_hand_data != null:
 		_cancel_slot_choice()
+	# Weapon coats and belt uses change without a slot/bag signal; refresh labels on open.
+	if visible and _inventory != null:
+		_refresh_slots()
+		_refresh_bag()
 
 
 func set_can_equip(value: bool) -> void:
@@ -124,8 +134,8 @@ func _connect_buttons() -> void:
 
 func _refresh_slots() -> void:
 	for i in _slot_buttons.size():
-		var data: EquipmentData = _inventory.get_equipped(i as Enums.Slot)
-		_slot_buttons[i].text = data.item_name if data else "—"
+		var inst := _inventory.get_equipped_instance(i as Enums.Slot)
+		_slot_buttons[i].text = inst.label() if inst != null else "—"
 
 
 func _refresh_rings() -> void:
@@ -136,11 +146,11 @@ func _refresh_rings() -> void:
 
 
 func _refresh_bag() -> void:
-	var bag := _inventory.get_bag()
+	var bag := _inventory.get_bag_instances()
 	var active := _can_equip and not _dungeon_locked
 	for i in _bag_buttons.size():
 		if i < bag.size():
-			_bag_buttons[i].text = bag[i].item_name
+			_bag_buttons[i].text = bag[i].label()
 			_bag_buttons[i].disabled = not active
 		else:
 			_bag_buttons[i].text = ""
@@ -183,10 +193,24 @@ func _on_ring_button_pressed(index: int) -> void:
 func _on_bag_button_pressed(index: int) -> void:
 	if _inventory == null:
 		return
-	var bag := _inventory.get_bag()
+	var bag := _inventory.get_bag_instances()
 	if index >= bag.size():
 		return
-	var data: EquipmentData = bag[index]
+	var bag_inst: ItemInstance = bag[index]
+	var data: EquipmentData = bag_inst.base
+	# Alchemy items are never equipped. A Muddler opens the Alchemy panel (game.gd checks the
+	# player is at a brew site); ingredients and Distillers do nothing on click.
+	if data is ApparatusData:
+		if (data as ApparatusData).kind == ApparatusData.Kind.MUDDLER:
+			alchemy_requested.emit(bag_inst)
+		return
+	if data is IngredientData:
+		return
+	# Consumables move to the belt as the same instance, so a part-used bottle keeps its uses.
+	if data is ConsumableData:
+		if _inventory.remove_instance_from_bag(bag_inst):
+			_inventory.equip_consumable_instance(bag_inst)
+		return
 	# A tome isn't equipped — using it consumes the tome and teaches its spell. Buttons are
 	# disabled under the dungeon lock, so removal always succeeds here.
 	if data is TomeData:
@@ -203,14 +227,13 @@ func _on_bag_button_pressed(index: int) -> void:
 		return
 	var target_slot := _target_slot_for(data)
 	# An OFFHAND_ONLY weapon can't be equipped while a two-hander locks the offhand.
-	if not data.is_ring and not (data is ConsumableData) and _inventory.is_slot_locked(target_slot):
+	if not data.is_ring and _inventory.is_slot_locked(target_slot):
 		return
-	var inst := _inventory.remove_from_bag(data)
-	if data is ConsumableData:
-		# Consumables carry no runtime state; equip by base and re-bag on a full belt.
-		if not _inventory.equip_consumable(data as ConsumableData):
-			_inventory.add_to_bag(data)
-	elif data.is_ring:
+	# Take the clicked instance itself, so two copies of one base (e.g. one coated) never swap.
+	if not _inventory.remove_instance_from_bag(bag_inst):
+		return
+	var inst := bag_inst
+	if data.is_ring:
 		# Preserve the bagged instance so a rolled ring keeps its rarity/tags on equip.
 		_inventory.equip_ring_instance(inst)
 	else:
@@ -378,7 +401,8 @@ func _on_prep_button_pressed(index: int) -> void:
 func _on_slot_button_hovered(slot: Enums.Slot) -> void:
 	if _inventory == null:
 		return
-	_show_detail(_inventory.get_equipped(slot))
+	var inst := _inventory.get_equipped_instance(slot)
+	_show_detail(inst.base if inst != null else null, inst)
 
 
 func _on_ring_button_hovered(index: int) -> void:
@@ -391,15 +415,21 @@ func _on_ring_button_hovered(index: int) -> void:
 func _on_bag_button_hovered(index: int) -> void:
 	if _inventory == null:
 		return
-	var bag := _inventory.get_bag()
-	_show_detail(bag[index] if index < bag.size() else null)
+	var bag := _inventory.get_bag_instances()
+	var inst: ItemInstance = bag[index] if index < bag.size() else null
+	_show_detail(inst.base if inst != null else null, inst)
 
 
-func _show_detail(data: EquipmentData) -> void:
+## `inst` (optional) adds instance state: a brewed name, uses, stack count, or weapon coat.
+func _show_detail(data: EquipmentData, inst: ItemInstance = null) -> void:
 	if data == null:
 		_hide_detail()
 		return
-	_detail_name_label.text = data.item_name
+	_detail_name_label.text = inst.display_name() if inst != null else data.item_name
+	var alchemy_text := Alchemy.describe(inst)
+	if data is IngredientData or data is ConsumableData or data is ApparatusData:
+		_detail_stats_label.text = alchemy_text
+		return
 	if data is TomeData:
 		var tome := data as TomeData
 		var spell_name := tome.spell.display_name if tome.spell != null else "???"
@@ -409,6 +439,8 @@ func _show_detail(data: EquipmentData) -> void:
 	if data.spell_cost_multiplier != 1.0:
 		var pct := int(round((1.0 - data.spell_cost_multiplier) * 100.0))
 		stats_text += "\n-%d%% Spell Cost" % pct
+	if alchemy_text != "":
+		stats_text += ("\n" if stats_text != "" else "") + alchemy_text
 	_detail_stats_label.text = stats_text
 
 

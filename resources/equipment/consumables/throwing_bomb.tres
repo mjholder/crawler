@@ -1,11 +1,11 @@
 [gd_resource type="Resource" script_class="ConsumableData" format=3 uid="uid://cdat_throwbomb"]
 
 [ext_resource type="Script" path="res://scripts/consumable_data.gd" id="1_cdat"]
-[ext_resource type="Resource" path="res://resources/effects/damage_40_flat.tres" id="2_dmg"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/venom.tres" id="2_alch"]
 
 [resource]
 script = ExtResource("1_cdat")
-item_name = "Throwing Bomb"
-description = "Deals 40 damage to all enemies."
-target_mode = 1
-effects = [ExtResource("2_dmg")]
+item_name = "Splash Poison"
+description = "A bundle of vials that poisons all enemies (3 stacks)."
+delivery = 2
+alchemy_effects = [ExtResource("2_alch")]

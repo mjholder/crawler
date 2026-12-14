@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/apply_imbue_batter.tres" id="2_new"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Batter"
+description = "Fight behind the haft. Each enemy your attacks hit this turn grants you 10 Bolster."
+target_mode = 2
+cooldown = 1
+effects = [ExtResource("2_new")]

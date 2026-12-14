@@ -30,6 +30,9 @@ const ALLOWED_VARS = new Set([
   "scaling",
   "scale",
   "coeff",
+  // Alchemy — the brewed magnitude of an AlchemyEffectData (game.gd wraps each of its effects in a
+  // QualityEffect). 0.0 elsewhere, so only effects listed on an AlchemyEffectData should use it.
+  "quality",
 ]);
 
 // Fields whose values are expression strings that should be linted
