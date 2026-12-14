@@ -942,6 +942,7 @@ Re-applying a status always adds to one instance's stacks; a crit doubles the st
 **Example — Poison (decaying stacks):**
 - `tag`: `&"poison"`, `display_name`: `"Poison"`
 - `on_tick`: inline `DamageEffect` with `damage_expression: "3"`, `bypass_armor: true`
+| `on_hit_self_effect` | Imbue (self): while the **player** holds this status, every weapon hit applies this effect to the player once per target struck (Batter: Bolster per enemy hit). | Resource (inline or ref) | `bolster_10_enemy.tres` |
 - `stack_decays`: `true`
 
 ---

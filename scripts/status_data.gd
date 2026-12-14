@@ -90,6 +90,10 @@ enum Persistence { COMBAT, PERSISTENT }
 # each struck target, with the bearer as source. Wired/unwired alongside `subscriptions`.
 @export var on_hit_effect: Resource = null
 
+# Imbue (self): while active on the PLAYER, every weapon hit (player_attack_hit) applies this Effect
+# to the BEARER once per struck target (Batter: +Bolster per enemy hit). Wired alongside on_hit_effect.
+@export var on_hit_self_effect: Resource = null
+
 # Parry: while active on the PLAYER, every successful dodge (player_dodged) applies this Effect to
 # the enemy whose attack was dodged, with the bearer as source. Wired/unwired alongside `subscriptions`.
 @export var on_dodge_effect: Resource = null

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AttackData" format=3]
+
+[ext_resource type="Script" path="res://scripts/attack_data.gd" id="1_script"]
+[ext_resource type="Resource" path="res://resources/effects/power_damage.tres" id="2_new"]
+
+[resource]
+script = ExtResource("1_script")
+display_name = "Swing"
+description = "A wide, heavy arc of the hammer that strikes every enemy."
+target_mode = 1
+cooldown = 2
+power_coefficient = 1
+effects = [ExtResource("2_new")]

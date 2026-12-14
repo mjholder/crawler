@@ -2407,6 +2407,11 @@
 					"type": "enum"
 				},
 				{
+				{
+					"name": "on_hit_self_effect",
+					"resource_type": "Resource",
+					"type": "Resource"
+				},
 					"enum_values": {
 						"Either": 2,
 						"Mainhand Only": 0,
