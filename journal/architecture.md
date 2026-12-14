@@ -343,6 +343,8 @@ Phase 9 added the **three-layer character identity**: alongside `PlayerClassData
 
 **Phase 27 — Power action slot (2026-12-06).** `Player.Hand` is renamed **`ActionSlot`** (`MAINHAND`, `OFFHAND`, `POWER`), and the per-hand registries, cooldowns, signals and accessors follow it (`_slot_actions`/`_slot_attacks`/`_slot_spells`, `get_slot_*`, `is_slot_used`, `slot_actions_changed`, `action_resolved(action_slot)`). The two used-flags collapse into a `_used_slots` dict. Hand-only code keeps its hand naming (`_build_hand_actions`, the offhand animation path, `HandRestriction`). New **`PowerData`** (`extends ActionData`, flat `power`, no mana) fills the POWER slot. `_build_power_actions()` collects it from `BlessingData.powers` (so saint tiers swap powers on ascension) and from `ItemInstance.granted_powers()` (new **`PowerRider`**) across every equipped instance and ring, deduped by name. `add_blessing`/`remove_blessing` rebuild the slots when the blessing grants powers. One power per round, each with its own `cooldown`. `Game` targets powers through a third `_targeting_power` branch and resolves `power_hit` via `Hit.resolve` with `power_context_for`. `GUI` gains a `PowerActions` row (centred above End Turn, hidden when empty), and `_populate_hand_group` generalizes to `_populate_action_group` over any `ActionData`. `AttackPreview` handles `PowerData`. Content: `resources/powers/` (`ambush_strike`, `radiant_burst`), the EPIC `resources/riders/radiant.tres`, and Ambush tier 1 now grants Ambush Strike. See [[design.md]] — Power is a third action slot, [[daily/2026-12-06]].
 
+**Phase 28 — alchemy (2026-12-13).** Consumables are multi-use brewed bottles. `ConsumableData` now carries `delivery` (DRINK / COAT / SPLASH) and `alchemy_effects` (`AlchemyEffectData`: polarity, `base_quality` = magnitude, `base_uses`, effects). The consumable belt holds `ItemInstance`s with `uses_remaining`/`brewed_effects`/`custom_name`/`brewed_price`; its signal and base getters stay base-typed. `IngredientData` stacks in the bag (`ItemInstance.count`, capped at `max_stack`), and `ApparatusData` (Muddler/Distiller) is owned in the bag. `Alchemy.preview()` is the pure rule set; `AlchemyPanel` (code-built, opened from a Muddler click via `InventoryPanel.alchemy_requested` → `GUI.alchemy_requested` → `Game._on_gui_alchemy_requested`, only when `_can_brew()`: world-map rest or town) emits `brew_requested`, and `Game` re-validates, consumes and adds the brewed instance. Effects read the brewed number through `QualityEffect` (adds `quality` to the context, read by `StatExprEval` and `StatusEffect.stacks_from_quality`). `Player.attack_hit` now carries the `hand`, so `Game._on_player_attack_hit` appends a coated weapon's effects to each target the swing lands on (Blind/dodge excluded via `Enemy.dodged`) and spends one `coat_hits` charge. The coat lives on the weapon's `ItemInstance` (`1 + Σ CoatHitsRider`) and persists between fights; `GUI.show_coat_hand_picker` / `coat_hand_chosen` picks the hand. See [[design.md]] — Alchemy (2026-12-13).
+
 ```mermaid
 classDiagram
     class EquipmentData {
@@ -398,6 +400,24 @@ classDiagram
         +Array~TagData~ tags
         +Array~RiderData~ riders
         +Dictionary attack_tiers
+        +int count
+        +Array brewed_effects
+        +int uses_remaining
+        +int max_uses
+        +String custom_name
+        +int brewed_price
+        +Array coat_effects
+        +int coat_hits
+        +bool used_this_turn
+        +brewed(template, effects, uses, price, name)$ ItemInstance
+        +consumable_effects() Array
+        +coat_hit_effects() Array
+        +apply_coat(effects, hits)
+        +spend_coat_hit()
+        +coat_hits_bonus() int
+        +label() String
+        +sell_price() int
+        +is_sellable() bool
         +effective_power() float
         +effective_scaling() float
         +effective_stat_modifiers() Dictionary
@@ -585,8 +605,38 @@ classDiagram
         +int duration
     }
     class ConsumableData {
-        +TargetMode target_mode
-        +Array~Resource~ effects
+        +Delivery delivery
+        +Array~AlchemyEffectData~ alchemy_effects
+    }
+    class AlchemyEffectData {
+        <<Resource>>
+        +Polarity polarity
+        +float base_quality
+        +int base_uses
+        +Array~Effect~ effects
+        +compute_quality(muddler_q, luck) int
+        +compute_uses(distiller_q, luck) int
+    }
+    class IngredientData {
+        +Array~AlchemyEffectData~ alchemy_effects
+        +bool splash_catalyst
+        +int max_stack
+    }
+    class ApparatusData {
+        +Kind kind
+        +float quality
+    }
+    class Alchemy {
+        <<static rules>>
+        +preview(ingredients, muddler, distiller, luck)$ Dictionary
+        +template_for(delivery)$ ConsumableData
+        +owned_apparatus(bag, kind)$ Array
+        +describe(inst)$ String
+    }
+    class QualityEffect {
+        <<runtime wrapper>>
+        +Effect inner
+        +int quality
     }
     class BlessingData {
         <<Resource>>
@@ -681,6 +731,12 @@ classDiagram
         +get_all_equipped_instances() Array
         +get_bag() Array~EquipmentData~
         +get_bag_instances() Array~ItemInstance~
+        +get_consumable_instance_at(i) ItemInstance
+        +equip_consumable_instance(inst) bool
+        +use_consumable(i) ItemInstance
+        +reset_consumable_turn_flags()
+        +can_accept(inst) bool
+        +consume_ingredient_unit(inst) bool
         +equip_instance(slot, inst)
         +equip_ring_instance(inst) bool
         +lock_slot(slot)
@@ -690,6 +746,8 @@ classDiagram
 
     EquipmentData <|-- WeaponData
     EquipmentData <|-- ConsumableData
+    EquipmentData <|-- IngredientData
+    EquipmentData <|-- ApparatusData
     EquipmentData <|-- TomeData
     ActionData <|-- AttackData
     ActionData <|-- SpellData
@@ -730,8 +788,9 @@ classDiagram
     RiderData <|-- CritDamageRider
     RiderData <|-- CritProcRider
     CritProcRider o-- Effect : one random effect per enemy crit
+    RiderData <|-- CoatHitsRider
     BlessingData o-- PowerData : powers
-    Inventory o-- ItemInstance : equipped/rings/bag
+    Inventory o-- ItemInstance : equipped/rings/bag/belt
     Equipment ..> ItemInstance : item_instance
     PlayerClassData o-- EquipmentData : starting loadout
     PlayerClassData o-- BlessingData : starting_blessings
@@ -750,7 +809,15 @@ classDiagram
     WeaponData o-- SpellData : innate_spells
     TomeData o-- SpellData : spell
     ActionData o-- Effect : effects
-    ConsumableData o-- Effect : effects
+    ConsumableData o-- AlchemyEffectData : alchemy_effects (premade)
+    IngredientData o-- AlchemyEffectData : alchemy_effects (≤3)
+    AlchemyEffectData o-- Effect : effects (read quality)
+    ItemInstance o-- AlchemyEffectData : brewed_effects / coat_effects
+    Alchemy ..> IngredientData : matches
+    Alchemy ..> ApparatusData : muddler / distiller quality
+    Effect <|-- QualityEffect
+    QualityEffect o-- Effect : inner (+quality in context)
+    BackgroundData o-- EquipmentData : starting_items
     Effect <|-- DamageEffect
     Effect <|-- HealEffect
     Effect <|-- BuffEffect

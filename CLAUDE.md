@@ -37,6 +37,9 @@ journal/   # Developer docs (design decisions, ideas, daily logs)
 | `scripts/background_data.gd` | `BackgroundData` resource — character-creation "who you were" layer (stat shift, gold, economy mods, optional passive) |
 | `scripts/patron_saint_data.gd` | `PatronSaintData` resource — character-creation "what watches over you" layer; wraps 3 `BlessingData` tiers |
 | `scripts/character_creation_panel.gd` | Hand-built wizard UI: Class → Background → Patron Saint → Confirm |
+| `scripts/alchemy.gd` | `Alchemy` — pure brewing rules (`preview()` → effects/quality/uses/delivery/price/error), apparatus lookup, item descriptions |
+| `scripts/alchemy_effect_data.gd` | `AlchemyEffectData` — one alchemical property (polarity, `base_quality` = magnitude, `base_uses`, effects reading `quality`) |
+| `scripts/alchemy_panel.gd` | Code-built brewing UI (3 slots, apparatus pickers, live preview, name field); opened by clicking a Muddler at a world-map rest or in town |
 | `journal/design.md` | Architectural decisions with rationale — read before changing structure |
 | `journal/architecture.md` | Mermaid architecture map — high-level graph, event hierarchy, signal flow, equipment model |
 | `journal/ideas-board.md` | Kanban backlog (Obsidian Kanban plugin) — **the** backlog; cards link to per-idea docs in `journal/ideas/`. See `journal/detailed/kanban-workflow.md`. (The old flat `ideas.md` was migrated onto the board 2026-07-10 and removed.) |

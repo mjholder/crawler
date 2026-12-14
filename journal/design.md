@@ -19,6 +19,36 @@ Cross-reference daily logs with `See [[design.md]] — [[daily/YYYY-MM-DD]]` whe
 
 <!-- Add entries below, newest first -->
 
+## Alchemy: brewed potions and poisons; consumables become multi-use ItemInstances
+
+**Decision:**
+- **Data.** `AlchemyEffectData` is one alchemical property (polarity, `base_quality`, `base_uses`, effects). `IngredientData` (≤3 effects, `splash_catalyst`, `max_stack`) and `ApparatusData` (MUDDLER / DISTILLER, `quality`) extend `EquipmentData`. `ConsumableData` drops `target_mode`/`effects` for `delivery` (DRINK / COAT / SPLASH) + `alchemy_effects`.
+- **Rules (`Alchemy`, pure static).** Up to 3 slots of distinct ingredient types. Every effect shared by ≥2 slotted ingredients goes in (3-of-a-kind = 2). All POSITIVE → DRINK, all NEGATIVE → COAT, NEGATIVE + Flash Powder → SPLASH. Mixed polarity, or a catalyst with a POSITIVE effect, blocks the Brew button with a warning (no ingredients lost). Every slotted ingredient is consumed.
+- **Numbers.** Quality IS the magnitude: `floor(base_quality × muddler × (1 + LCK/200))`. Uses: `floor(base_uses × distiller × (1 + LCK/400))`, lowest across effects, no distiller = 0.5. Both min 1, and every number quality drives floors. Value: `floor(Σ ingredient prices × (muddler + distiller)/2)`, then the shop's normal multiplier. Authored ("premade") consumables are computed at Good/Good and LCK 50.
+- **Quality reaches effects through `QualityEffect`,** a runtime wrapper that adds `quality` to the context. `StatExprEval` gains a `quality` variable, and `StatusEffect.stacks_from_quality` reads it for stacks. `Hit` looks through the wrapper for the `requires_hp_loss` gate.
+- **The belt holds `ItemInstance`s.** `ItemInstance` carries `uses_remaining`/`max_uses`, `brewed_effects`, `custom_name`, `brewed_price`, an ingredient stack's `count`, and a weapon's `coat_effects`/`coat_hits`, and saves them all. The belt signal and base getters stay base-typed for back-compat (`get_consumable_instance_at` for the rest).
+- **Using.** One use per belt item per player turn in combat (`used_this_turn`, reset at turn start and on event exit); unlimited outside combat; still never ends the turn. COAT and SPLASH are combat-only, and a use with no valid target spends nothing.
+- **Coats.** The player picks the hand when both hold a weapon; unarmed attacks never carry a coat. A coat lasts `1 + Σ CoatHitsRider` attacks, applies to every target the swing lands on (not Blind-missed, not dodged), and spends one charge only if it landed on at least one target. It shares the attack's crit roll. A new coat replaces the old; coats persist between fights.
+- **Brewing site.** Clicking a Muddler in the bag at a world-map rest or in the end-of-act town opens `AlchemyPanel`. The town event now sets `allows_inventory` (so gear can be swapped in town too). Ingredients stack in the bag, overflowing to new slots.
+**Date:** 2026-12-13
+**Daily:** [[daily/2026-12-13]]
+**Context:** [[raw/alchemy-idea]]: a brewing mechanic for potions and poisons that also overhauls consumables. A little alchemy loot should go a long way (multi-use bottles, stacking ingredients), apparatus quality and LCK should drive strength, and poisons should be applied to weapons in battle.
+**Alternatives considered:**
+- (a) Quality as a unitless multiplier on authored numbers. Rejected: quality-as-magnitude reads directly in the UI ("Healing 31").
+- (b) A separate ingredient pouch, or ingredients as one-per-slot bag items. Rejected for per-type stacks in the bag.
+- (c) Apparatus as equip slots or a run upgrade. Rejected: they're owned bag items, and the panel picks among them.
+- (d) Coat for N turns or the whole fight. Rejected for N hits.
+- (e) An Alchemy town service button. Rejected for unlocking the town inventory.
+- (f) Changing the belt signal to instances. Kept base-typed instead, mirroring `get_equipped` / `get_equipped_instance`, so callers migrated one at a time.
+**Rationale:** Routing quality through the context keeps alchemy on the unified Effect pipeline. Any authored effect becomes brewable by reading `quality`, with no per-effect alchemy code. Holding uses, coats and stacks on `ItemInstance` reuses the runtime-state layer that already survives saves, equip moves and shops.
+**Trade-offs / risks:**
+- This supersedes the single-use semantics of "Consumable belt: single-use items dispatched outside the action registry" (below).
+- Brewed payloads are snapshots: rebalancing an `AlchemyEffectData` doesn't reach bottles already in a save.
+- With `base_uses = 1`, only Exquisite/Master Distillers add a second use; the real ingredient/effect table still has to be authored.
+- Selling an ingredient stack sells the whole stack.
+
+---
+
 ## Spell rarity lives on SpellData; loot and shops roll tomes by it
 
 **Decision:**
