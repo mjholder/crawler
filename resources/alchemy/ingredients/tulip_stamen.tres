@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="IngredientData" format=3]
+
+[ext_resource type="Script" path="res://scripts/ingredient_data.gd" id="1_ing"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/fortify_agi.tres" id="2_fortify_agi"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/weaken.tres" id="3_weaken"]
+[ext_resource type="Resource" path="res://resources/alchemy/effects/fire.tres" id="4_fire"]
+
+[resource]
+script = ExtResource("1_ing")
+item_name = "Tulip Stamen"
+description = "Bright orange stamens that sting the fingers and smoulder when crushed."
+price = 10
+alchemy_effects = [ExtResource("2_fortify_agi"), ExtResource("3_weaken"), ExtResource("4_fire")]

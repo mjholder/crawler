@@ -1,15 +1,17 @@
-[gd_resource type="Resource" script_class="WeaponData" format=3]
+[gd_resource type="Resource" script_class="WeaponData" format=3 uid="uid://cgm7ax3ko66mk"]
 
 [ext_resource type="Script" uid="uid://bkgb8ckvvwyft" path="res://scripts/weapon_data.gd" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://drbota0c0gcff" path="res://assets/sprites/weapons/battle_axe/windup.png" id="2_windup"]
 [ext_resource type="Texture2D" uid="uid://dbv4prm15qp3l" path="res://assets/sprites/weapons/battle_axe/swing.png" id="3_swing"]
 [ext_resource type="Texture2D" uid="uid://bx8qgjpp08r0n" path="res://assets/sprites/weapons/battle_axe/idle.png" id="4_idle"]
 [ext_resource type="Texture2D" uid="uid://bj083b7w7egw7" path="res://assets/sprites/weapons/battle_axe/icon.png" id="5_icon"]
+[ext_resource type="Script" uid="uid://duwc44cgbg4yn" path="res://scripts/rider_data.gd" id="5_wulmm"]
+[ext_resource type="Script" uid="uid://dp2fcl8n5vngs" path="res://scripts/tag_data.gd" id="6_ijkm2"]
 [ext_resource type="PackedScene" uid="uid://bkwtkj4t1b4se" path="res://scenes/weapon.tscn" id="6_scene"]
 [ext_resource type="Resource" path="res://resources/attacks/chains/thrust.tres" id="7_thrust"]
 [ext_resource type="Resource" path="res://resources/attacks/chains/lunge.tres" id="8_lunge"]
 [ext_resource type="Resource" path="res://resources/attacks/chains/rend.tres" id="9_rend"]
-[ext_resource type="Script" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
+[ext_resource type="Script" uid="uid://did4iwwcstadf" path="res://scripts/attack_chain.gd" id="attack_chain_script"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_windup"]
 atlas = ExtResource("2_windup")
@@ -21,7 +23,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("4_idle")
 }],
-"loop": true,
+"loop": 1,
 "name": &"idle",
 "speed": 5.0
 }, {
@@ -29,7 +31,7 @@ animations = [{
 "duration": 1.0,
 "texture": ExtResource("3_swing")
 }],
-"loop": false,
+"loop": 0,
 "name": &"swing",
 "speed": 5.0
 }, {
@@ -37,17 +39,17 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_windup")
 }],
-"loop": true,
+"loop": 1,
 "name": &"wind_up",
 "speed": 5.0
 }]
 
 [resource]
 script = ExtResource("1_script")
-item_name = "Rapier"
 power = 8.0
 scaling = 0.6
 scaling_stat = 3
+item_name = "Rapier"
 description = "A slender dueling blade. Its needle point slips past armor, and a raking edge leaves lingering wounds."
 sprite_frames = SubResource("SpriteFrames_main")
 paper_doll_front = ExtResource("5_icon")

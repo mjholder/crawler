@@ -15,6 +15,12 @@
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mage/pyre_scepter.tres" id="item_10"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/mage/hex_rod.tres" id="item_11"]
 [ext_resource type="Resource" path="res://resources/equipment/weapons/warhammer.tres" id="item_warhammer"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/tarcap.tres" id="ing_0"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/featherwood_dust.tres" id="ing_1"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/deathcap.tres" id="ing_2"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/blightmoth_husk.tres" id="ing_3"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/tulip_stamen.tres" id="ing_4"]
+[ext_resource type="Resource" path="res://resources/alchemy/ingredients/potash.tres" id="ing_5"]
 
 [sub_resource type="Resource" id="LootEntry_0"]
 script = ExtResource("2_entry")
@@ -86,6 +92,36 @@ script = ExtResource("2_entry")
 item = ExtResource("item_warhammer")
 weight = 1
 
+[sub_resource type="Resource" id="LootEntry_ing_0"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_0")
+weight = 1
+
+[sub_resource type="Resource" id="LootEntry_ing_1"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_1")
+weight = 1
+
+[sub_resource type="Resource" id="LootEntry_ing_2"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_2")
+weight = 1
+
+[sub_resource type="Resource" id="LootEntry_ing_3"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_3")
+weight = 1
+
+[sub_resource type="Resource" id="LootEntry_ing_4"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_4")
+weight = 1
+
+[sub_resource type="Resource" id="LootEntry_ing_5"]
+script = ExtResource("2_entry")
+item = ExtResource("ing_5")
+weight = 1
+
 [resource]
 script = ExtResource("1_pool")
 display_name = "Act 1 — High"
@@ -94,5 +130,5 @@ gold_min = 30
 gold_max = 50
 item_count_min = 1
 item_count_max = 2
-entries = Array[ExtResource("2_entry")]([SubResource("LootEntry_0"), SubResource("LootEntry_1"), SubResource("LootEntry_2"), SubResource("LootEntry_3"), SubResource("LootEntry_4"), SubResource("LootEntry_5"), SubResource("LootEntry_6"), SubResource("LootEntry_7"), SubResource("LootEntry_8"), SubResource("LootEntry_9"), SubResource("LootEntry_10"), SubResource("LootEntry_11"), SubResource("LootEntry_12"), SubResource("LootEntry_13")])
+entries = Array[ExtResource("2_entry")]([SubResource("LootEntry_0"), SubResource("LootEntry_1"), SubResource("LootEntry_2"), SubResource("LootEntry_3"), SubResource("LootEntry_4"), SubResource("LootEntry_5"), SubResource("LootEntry_6"), SubResource("LootEntry_7"), SubResource("LootEntry_8"), SubResource("LootEntry_9"), SubResource("LootEntry_10"), SubResource("LootEntry_11"), SubResource("LootEntry_12"), SubResource("LootEntry_13"), SubResource("LootEntry_ing_0"), SubResource("LootEntry_ing_1"), SubResource("LootEntry_ing_2"), SubResource("LootEntry_ing_3"), SubResource("LootEntry_ing_4"), SubResource("LootEntry_ing_5")])
 rarity_weights = {0: 35, 1: 30, 2: 25, 3: 8, 4: 2}

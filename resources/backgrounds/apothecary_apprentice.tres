@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BackgroundData" format=3]
+
+[ext_resource type="Script" path="res://scripts/background_data.gd" id="1_bgdata"]
+[ext_resource type="Script" path="res://scripts/equipment_data.gd" id="4_eqdata"]
+[ext_resource type="Resource" path="res://resources/alchemy/apparatus/muddler_basic.tres" id="2_muddler"]
+[ext_resource type="Resource" path="res://resources/alchemy/apparatus/distiller_basic.tres" id="3_distiller"]
+
+[resource]
+script = ExtResource("1_bgdata")
+display_name = "Apothecary's Apprentice"
+description = "You were an apothecary's apprentice. You have a knack for things, but years breathing fumes haven't done you any favors."
+stat_modifiers = {
+2: -3.0,
+5: 10.0
+}
+starting_gold = 50
+starting_items = Array[ExtResource("4_eqdata")]([ExtResource("2_muddler"), ExtResource("3_distiller")])
