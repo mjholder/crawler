@@ -15,11 +15,14 @@ Source note: [[raw/alchemy-idea]]. Rules and rationale: [[design.md]] — Alchem
 - Value = Σ ingredient prices × (muddler + distiller)/2; used bottles can't be sold.
 
 ## Open / next
-- **Author the real ingredient + effect table** (only placeholders exist: `[Test]` Bloodroot / Nightcap / Sunleaf, plus Flash Powder).
-- Place apparatus (`resources/alchemy/apparatus/`, placeholder prices 50/100/200/400) and ingredients into loot pools, shop stock, and a background's `starting_items`.
+- ~~Author the real ingredient + effect table~~ — first set shipped 2026-12-19 (see Shipped).
+- Place apparatus (`resources/alchemy/apparatus/`, placeholder prices 50/100/200/400) into loot pools / shop stock. Ingredients are placed. The Apprentice still needs starting ingredients.
+- Tuning: Blind ignores quality (the status is duration-based), auto-names read awkwardly ("Poison of Poison"), and ingredients are ~32% of `act1_low` item drops.
 - `base_uses` tuning: with `base_uses = 1` only Exquisite/Master Distillers add a second use.
 - Icons for ingredients, apparatus and brewed bottles.
 - Playtest the full loop (see [[daily/2026-12-13]]).
 
 ## Shipped
 - 2026-12-13: the system and placeholder content. See [[daily/2026-12-13]].
+- 2026-12-14: Basic Muddler + Basic Distiller placed as `starting_items` on the Apothecary's Apprentice background. See [[daily/2026-12-14]].
+- 2026-12-19: the first real ingredient table from [[raw/Initial-ingredients]]: 6 ingredients (Tarcap, Featherwood Dust, Deathcap, Blightmoth Husk, Tulip Stamen, Potash; 10g) over 8 effects (Restore Health, Fortify STR/AGI/LCK at 1 turn, Poison, Weaken, Blind, Fire). They're in Pete's fixed stock (plus Flash Powder) and the Act 1 low/mid/high loot pools. The `[Test]` placeholders are removed. See [[daily/2026-12-19]].
